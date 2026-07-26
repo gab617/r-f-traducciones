@@ -8,9 +8,15 @@ const PLANETS = [
     name: "Mercurio",
     type: "Terrestre",
     diam: "4.879 km",
-    distSol: "57.9 M km",
+    distSol: "57,9 M km",
     orbita: "88 días",
     lunas: 0,
+    temp: "−173°C / 427°C",
+    gravedad: "3,7 m/s² (0,38×)",
+    dia: "58,6 días terrestres",
+    atmosfera: "Prácticamente ninguna (exosfera de O₂, Na, H₂)",
+    composition: "Núcleo de hierro (75%), manto de silicatos",
+    accent: { handle: "bg-gray-400/40", headerBg: "bg-gray-400/8", border: "border-gray-400/15", text: "text-gray-300", badge: "bg-gray-400/15 text-gray-300", bg: "from-gray-900 via-gray-900/98 to-gray-800/90" },
     color: "bg-gray-300",
     shadow: "shadow-gray-400/60",
     size: "w-3.5 h-3.5",
@@ -21,9 +27,15 @@ const PLANETS = [
     name: "Venus",
     type: "Terrestre",
     diam: "12.104 km",
-    distSol: "108.2 M km",
+    distSol: "108,2 M km",
     orbita: "225 días",
     lunas: 0,
+    temp: "~465°C (promedio)",
+    gravedad: "8,87 m/s² (0,91×)",
+    dia: "243 días terrestres (retrogrado)",
+    atmosfera: "CO₂ (96,5%), N₂ — presión 90× la Tierra",
+    composition: "Núcleo de hierro, manto rocoso, superficie volcánica",
+    accent: { handle: "bg-yellow-300/40", headerBg: "bg-yellow-300/8", border: "border-yellow-300/15", text: "text-yellow-200", badge: "bg-yellow-300/15 text-yellow-200", bg: "from-gray-900 via-gray-900/98 to-yellow-950/30" },
     color: "bg-yellow-200",
     shadow: "shadow-yellow-300/60",
     size: "w-4 h-4",
@@ -34,9 +46,15 @@ const PLANETS = [
     name: "Tierra",
     type: "Terrestre",
     diam: "12.756 km",
-    distSol: "149.6 M km",
-    orbita: "365.25 días",
+    distSol: "149,6 M km",
+    orbita: "365,25 días",
     lunas: 1,
+    temp: "15°C (promedio)",
+    gravedad: "9,81 m/s² (1×)",
+    dia: "23 h 56 min 4 s",
+    atmosfera: "N₂ (78%), O₂ (21%), Ar (0,9%)",
+    composition: "Núcleo de hierro/níquel, manto silíceo, corteza oceánica/continental",
+    accent: { handle: "bg-blue-400/40", headerBg: "bg-blue-500/8", border: "border-blue-400/15", text: "text-blue-300", badge: "bg-blue-400/15 text-blue-300", bg: "from-gray-900 via-gray-900/98 to-blue-950/30" },
     color: "bg-blue-500",
     shadow: "shadow-blue-500/60",
     size: "w-4 h-4",
@@ -47,9 +65,16 @@ const PLANETS = [
     name: "Marte",
     type: "Terrestre",
     diam: "6.792 km",
-    distSol: "227.9 M km",
+    distSol: "227,9 M km",
     orbita: "687 días",
     lunas: 2,
+    temp: "−63°C (promedio)",
+    gravedad: "3,72 m/s² (0,38×)",
+    dia: "24 h 37 min 22 s",
+    atmosfera: "CO₂ (95,3%), N₂, Ar — presión 0,6% de la Tierra",
+    composition: "Núcleo de hierro/sulfuro, corteza rica en óxido de hierro",
+    lunas_nombres: "Fobos, Deimos",
+    accent: { handle: "bg-red-400/40", headerBg: "bg-red-500/8", border: "border-red-400/15", text: "text-red-300", badge: "bg-red-400/15 text-red-300", bg: "from-gray-900 via-gray-900/98 to-red-950/30" },
     color: "bg-red-500",
     shadow: "shadow-red-500/60",
     size: "w-3.5 h-3.5",
@@ -60,9 +85,16 @@ const PLANETS = [
     name: "Júpiter",
     type: "Gigante gaseoso",
     diam: "142.984 km",
-    distSol: "778.5 M km",
-    orbita: "11.86 años",
+    distSol: "778,5 M km",
+    orbita: "11,86 años",
     lunas: 95,
+    temp: "−110°C (nubes superiores)",
+    gravedad: "24,79 m/s² (2,53×)",
+    dia: "9 h 55 min 30 s",
+    atmosfera: "H₂ (89,8%), He (10,2%) — sin superficie sólida",
+    composition: "Núcleo rocoso/envuelto en hidrógeno metálico líquido",
+    lunas_nombres: "Io, Europa, Ganimedes, Calisto (galileanas)",
+    accent: { handle: "bg-amber-400/40", headerBg: "bg-amber-400/8", border: "border-amber-400/15", text: "text-amber-300", badge: "bg-amber-400/15 text-amber-300", bg: "from-gray-900 via-gray-900/98 to-amber-950/30" },
     color: "bg-amber-400",
     shadow: "shadow-amber-400/60",
     size: "w-10 h-10",
@@ -73,9 +105,16 @@ const PLANETS = [
     name: "Saturno",
     type: "Gigante gaseoso",
     diam: "120.536 km",
-    distSol: "1.43 B km",
-    orbita: "29.46 años",
+    distSol: "1,43 B km",
+    orbita: "29,46 años",
     lunas: 146,
+    temp: "−140°C (nubes superiores)",
+    gravedad: "10,44 m/s² (1,06×)",
+    dia: "10 h 33 min 38 s",
+    atmosfera: "H₂ (96,3%), He (3,25%) — sin superficie sólida",
+    composition: "Núcleo rocoso, hidrógeno metálico, helio líquido",
+    lunas_nombres: "Titán, Encélado, Mimas, Tetis, Dione, Rea, Japeto",
+    accent: { handle: "bg-yellow-500/40", headerBg: "bg-yellow-500/8", border: "border-yellow-500/15", text: "text-yellow-300", badge: "bg-yellow-500/15 text-yellow-300", bg: "from-gray-900 via-gray-900/98 to-yellow-950/30" },
     color: "bg-yellow-600",
     shadow: "shadow-yellow-600/60",
     size: "w-[1.2em] h-[1.2em]",
@@ -86,9 +125,16 @@ const PLANETS = [
     name: "Urano",
     type: "Gigante de hielo",
     diam: "51.118 km",
-    distSol: "2.87 B km",
+    distSol: "2,87 B km",
     orbita: "84 años",
     lunas: 27,
+    temp: "−224°C (núcleo ~4.700°C)",
+    gravedad: "8,69 m/s² (0,89×)",
+    dia: "17 h 14 min 24 s (retrogrado)",
+    atmosfera: "H₂ (82,5%), He (15,2%), CH₄ (2,3%) — color cyan por metano",
+    composition: "Núcleo rocoso, manto de hielo de water/amoniaco/metano",
+    lunas_nombres: "Miranda, Ariel, Umbriel, Titania, Oberón",
+    accent: { handle: "bg-cyan-300/40", headerBg: "bg-cyan-300/8", border: "border-cyan-300/15", text: "text-cyan-200", badge: "bg-cyan-300/15 text-cyan-200", bg: "from-gray-900 via-gray-900/98 to-cyan-950/30" },
     color: "bg-cyan-300",
     shadow: "shadow-cyan-300/60",
     size: "w-[1em] h-[1em]",
@@ -99,9 +145,16 @@ const PLANETS = [
     name: "Neptuno",
     type: "Gigante de hielo",
     diam: "49.528 km",
-    distSol: "4.5 B km",
-    orbita: "164.8 años",
+    distSol: "4,5 B km",
+    orbita: "164,8 años",
     lunas: 16,
+    temp: "−214°C (núcleo ~4.700°C)",
+    gravedad: "11,15 m/s² (1,14×)",
+    dia: "16 h 6 min 36 s (retrogrado)",
+    atmosfera: "H₂ (80%), He (19%), CH₄ (1,5%) — color azul por metano",
+    composition: "Núcleo rocoso, manto de hielo de water/amoniaco/metano",
+    lunas_nombres: "Tritón (capturado, gira retrógrado), Nereida, Proteo",
+    accent: { handle: "bg-blue-500/40", headerBg: "bg-blue-600/10", border: "border-blue-500/15", text: "text-blue-300", badge: "bg-blue-500/15 text-blue-300", bg: "from-gray-900 via-gray-900/98 to-blue-950/30" },
     color: "bg-blue-700",
     shadow: "shadow-blue-700/60",
     size: "w-4 h-4",
@@ -112,9 +165,16 @@ const PLANETS = [
     name: "Plutón",
     type: "Planeta enano",
     diam: "2.377 km",
-    distSol: "5.9 B km",
+    distSol: "5,9 B km",
     orbita: "248 años",
     lunas: 5,
+    temp: "−230°C (superficie)",
+    gravedad: "0,62 m/s² (0,06×)",
+    dia: "6,4 días terrestres (retrogrado)",
+    atmosfera: "N₂, CH₄, CO₂ — se congelaba al alejarse del Sol",
+    composition: "Núcleo rocoso, manto de hielo de water, superficie de nitrógeno/metano/monóxido de carbono",
+    lunas_nombres: "Caronte (binaria), Nix, Hydra, Cerbero, Estigia",
+    accent: { handle: "bg-stone-300/40", headerBg: "bg-stone-300/8", border: "border-stone-300/15", text: "text-stone-300", badge: "bg-stone-300/15 text-stone-300", bg: "from-gray-900 via-gray-900/98 to-stone-800/30" },
     color: "bg-stone-300",
     shadow: "shadow-stone-400/60",
     size: "w-3 h-3",
@@ -327,7 +387,30 @@ const SUN_DATA = {
   distSol: "—",
   orbita: "—",
   lunas: 8,
+  temp: "5.500°C (superficie) / 15.000.000°C (núcleo)",
+  gravedad: "274 m/s² (27,9×)",
+  dia: "~25,4 días (ecuador) / ~35 días (polos)",
+  atmosfera: "Corona: millones de °C, se extiende millones de km",
+  composition: "Hidrógeno (73,46%), Helio (24,85%), oxígeno, carbono, hierro",
+  extra: "Edad: ~4.600 millones de años. Tipo espectral G2V. Luminosidad: 3,828 × 10²⁶ W",
+  accent: { handle: "bg-orange-400/40", headerBg: "bg-orange-400/8", border: "border-orange-400/15", text: "text-orange-200", badge: "bg-orange-400/15 text-orange-200", bg: "from-gray-900 via-gray-900/98 to-orange-950/30" },
   fact: "Representa el 99,86% de la masa del sistema solar. Su temperatura superficial es de ~5.500°C y en el núcleo alcanza los ~15 millones de °C. La luz solar tarda ~8,3 minutos en llegar a la Tierra.",
+};
+
+const ALL_BODIES = [SUN_DATA, ...PLANETS];
+const BODY_NAMES = ALL_BODIES.map((b) => b.name);
+
+const PLANET_IMAGES = {
+  Mercurio:  "/planets/mercurio.jpg",
+  Venus:     "/planets/venus.jpg",
+  Tierra:    "/planets/tierra.jpg",
+  Marte:     "/planets/marte.jpg",
+  Júpiter:   "/planets/jupiter.jpg",
+  Saturno:   "/planets/saturno.jpg",
+  Urano:     "/planets/urano.jpg",
+  Neptuno:   "/planets/neptuno.jpg",
+  Plutón:    "/planets/pluton.png",
+  Sol:       "/planets/sol.jpg",
 };
 
 function SaturnSVG() {
@@ -411,6 +494,25 @@ function PlanetBody({ planet, depth, rotating }) {
   );
 }
 
+function Row({ label, value, accent, small, multiline, labelColor }) {
+  if (multiline) {
+    return (
+      <div className="space-y-0.5">
+        <span className={`text-xs ${labelColor || "text-gray-500"}`}>{label}</span>
+        <p className={`text-gray-200 text-xs leading-relaxed ${small ? "text-gray-400" : ""}`}>{value}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex justify-between items-start gap-2">
+      <span className={`shrink-0 ${labelColor || "text-gray-500"}`}>{label}</span>
+      <span className={`text-right ${accent ? "text-yellow-400 font-semibold" : "text-gray-200"} ${small ? "text-gray-400 text-xs" : ""}`}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
 function initAngles() {
   return PLANETS.map((p, i) => {
     const dx = (p.pos.left - CX) / (ORBITS[i].width / 2);
@@ -425,8 +527,10 @@ export function Cosmos() {
   const [angles, setAngles] = useState(initAngles);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
+  const [speedMultiplier, setSpeedMultiplier] = useState(0.6);
   const [fullscreen, setFullscreen] = useState(false);
   const [hasAnimated, setHasAnimated] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
 
   const timeRef = useRef(0);
   const decayRef = useRef(1);
@@ -436,10 +540,37 @@ export function Cosmos() {
   const sceneRef = useRef(null);
   const dragRef = useRef(null);
   const containerRef = useRef(null);
+  const modalScrollRef = useRef(null);
 
   const handleToggle = (name) => {
     setOpenPlanet((prev) => (prev === name ? null : name));
   };
+
+  const navigateBody = (dir) => {
+    const idx = BODY_NAMES.indexOf(openPlanet);
+    if (idx === -1) return;
+    const next = (idx + dir + BODY_NAMES.length) % BODY_NAMES.length;
+    setOpenPlanet(BODY_NAMES[next]);
+    if (modalScrollRef.current) modalScrollRef.current.scrollTop = 0;
+  };
+
+  useEffect(() => {
+    const handler = (e) => {
+      if (!openPlanet) return;
+      if (e.key === "Escape") setOpenPlanet(null);
+      else if (e.key === "ArrowLeft") navigateBody(-1);
+      else if (e.key === "ArrowRight") navigateBody(1);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [openPlanet]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const handler = (e) => setIsMobile(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
 
   useEffect(() => {
     if (!animating) return;
@@ -447,7 +578,8 @@ export function Cosmos() {
 
     const animate = (ts) => {
       if (!timeRef.current) timeRef.current = ts;
-      const dt = Math.min((ts - timeRef.current) / 1000, 0.05);
+      const rawDt = Math.min((ts - timeRef.current) / 1000, 0.05);
+      const dt = rawDt * speedMultiplier;
       timeRef.current = ts;
 
       decayRef.current = Math.max(0.75, decayRef.current - dt * 0.005);
@@ -466,7 +598,7 @@ export function Cosmos() {
 
     animRef.current = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(animRef.current);
-  }, [animating]);
+  }, [animating, speedMultiplier]);
 
   const getPos = useCallback(
     (i) => {
@@ -590,24 +722,7 @@ export function Cosmos() {
   };
 
   const selected = openPlanet === "Sol" ? SUN_DATA : PLANETS.find((p) => p.name === openPlanet);
-  const selPos = selected ? (selected === SUN_DATA ? sunPos : getPos(PLANETS.indexOf(selected))) : null;
-  const topHalf = selPos && selPos.top < 50;
-
-  let tipPos = {};
-  if (selPos) {
-    if (selPos.left > 66) {
-      tipPos = { left: "100%", transform: "translate(calc(-100% - 0.75rem), 0)" };
-    } else if (selPos.left < 34) {
-      tipPos = { left: "0", transform: "translate(0.75rem, 0)" };
-    } else {
-      tipPos = { left: `${selPos.left}%`, transform: "translate(-50%, 0)" };
-    }
-    if (topHalf) {
-      tipPos.top = `${Math.max(2, Math.min(85, selPos.top + 5))}%`;
-    } else {
-      tipPos.bottom = `${Math.max(2, Math.min(85, 100 - selPos.top + 5))}%`;
-    }
-  }
+  const accent = selected?.accent || { handle: "bg-white/25", headerBg: "bg-white/5", border: "border-white/5", text: "text-white", badge: "bg-white/10 text-white/60", bg: "from-gray-900 via-gray-900/98 to-gray-800/90" };
 
   const ringCount = 3;
 
@@ -640,35 +755,53 @@ export function Cosmos() {
             Arrastrá para mover la vista • Tocá un planeta • Viaje: Sol se mueve
           </p>
         </div>
-        <div className={`pointer-events-auto transition-all duration-500 ${fullscreen ? "fixed right-2 bottom-2 flex flex-col gap-2 opacity-30 hover:opacity-70" : "flex justify-center gap-2 opacity-100"}`}>
+        <div className={`pointer-events-auto transition-all duration-500 ${fullscreen ? "fixed right-2 bottom-2 flex flex-col gap-2 opacity-70 hover:opacity-100" : "flex flex-wrap justify-center items-center gap-2 opacity-100"}`}>
           <button
-            onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); setHasAnimated(false); setAngles(initAngles()); decayRef.current = 1; sunPhaseRef.current = 0; timeRef.current = 0; }}
-            className={`rounded-full font-semibold bg-white/10 text-white/60
-              hover:bg-white/20 hover:text-white/80 border border-white/10 transition-all ${fullscreen ? "px-2 py-1 text-[10px]" : "px-3 py-2 text-xs"}`}
+            onClick={() => { setPan({ x: 0, y: 0 }); setZoom(1); setSpeedMultiplier(0.6); setHasAnimated(false); setAngles(initAngles()); decayRef.current = 1; sunPhaseRef.current = 0; timeRef.current = 0; }}
+            className={`rounded-full font-semibold transition-all active:scale-95 ${fullscreen ? "px-3 py-1.5 text-xs bg-white/10 text-white/60 hover:bg-white/20 hover:text-white/80 border border-white/10" : "px-3 py-2 text-xs bg-white/15 text-white/80 hover:bg-white/25 border border-white/15 shadow-md shadow-black/30"}`}
           >
             ⟲ Centrar
           </button>
           <button
             onClick={() => setZoom((z) => Math.min(z + 0.25, 3))}
-            className={`rounded-full font-semibold bg-white/10 text-white/60
-              hover:bg-white/20 hover:text-white/80 border border-white/10 transition-all ${fullscreen ? "px-2 py-1 text-[10px]" : "px-3 py-2 text-xs"}`}
+            className={`rounded-full font-semibold transition-all active:scale-95 ${fullscreen ? "px-3 py-1.5 text-xs bg-white/10 text-white/60 hover:bg-white/20 hover:text-white/80 border border-white/10" : "px-3 py-2 text-xs bg-white/15 text-white/80 hover:bg-white/25 border border-white/15 shadow-md shadow-black/30"}`}
           >
             ＋
           </button>
           <button
             onClick={() => setZoom((z) => Math.max(z - 0.25, 0.3))}
-            className={`rounded-full font-semibold bg-white/10 text-white/60
-              hover:bg-white/20 hover:text-white/80 border border-white/10 transition-all ${fullscreen ? "px-2 py-1 text-[10px]" : "px-3 py-2 text-xs"}`}
+            className={`rounded-full font-semibold transition-all active:scale-95 ${fullscreen ? "px-3 py-1.5 text-xs bg-white/10 text-white/60 hover:bg-white/20 hover:text-white/80 border border-white/10" : "px-3 py-2 text-xs bg-white/15 text-white/80 hover:bg-white/25 border border-white/15 shadow-md shadow-black/30"}`}
           >
             −
           </button>
+          <div className={`flex items-center gap-1.5 ${fullscreen ? "" : "ml-1"}`}>
+            <span className={`${fullscreen ? "text-[10px]" : "text-xs"} text-white/50`}>🐢</span>
+            <input
+              type="range"
+              min="0.25"
+              max="10"
+              step="0.25"
+              value={speedMultiplier}
+              onChange={(e) => setSpeedMultiplier(Number(e.target.value))}
+              className={`${fullscreen ? "w-16 h-3" : "w-24 h-4"} accent-amber-400 bg-white/10 rounded-full appearance-none cursor-pointer
+                [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:h-3.5
+                [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-amber-400 [&::-webkit-slider-thumb]:shadow-md
+                [&::-webkit-slider-thumb]:shadow-black/50 [&::-webkit-slider-thumb]:cursor-pointer
+                [&::-moz-range-thumb]:w-3.5 [&::-moz-range-thumb]:h-3.5 [&::-moz-range-thumb]:rounded-full
+                [&::-moz-range-thumb]:bg-amber-400 [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:cursor-pointer`}
+            />
+            <span className={`${fullscreen ? "text-[10px]" : "text-xs"} text-white/60 font-mono tabular-nums min-w-[3.5ch] text-center`}>
+              {speedMultiplier.toFixed(1)}×
+            </span>
+            <span className={`${fullscreen ? "text-[10px]" : "text-xs"} text-white/50`}>🐇</span>
+          </div>
           <button
             onClick={() => setAnimating((p) => !p)}
             className={`rounded-full font-bold tracking-wide shadow-lg
-              transition-all duration-300 active:scale-95 ${fullscreen ? "px-2 py-1 text-[10px]" : "px-5 py-2 text-sm"} ${
+              transition-all duration-300 active:scale-95 ${fullscreen ? "px-3 py-1.5 text-xs" : "px-5 py-2 text-sm"} ${
               animating
                 ? "bg-red-600/80 text-white hover:bg-red-500 shadow-red-600/30"
-                : "bg-white/10 text-white/80 hover:bg-white/20 border border-white/20"
+                : "bg-white/15 text-white/90 hover:bg-white/25 border border-white/15 shadow-md shadow-black/30"
             }`}
           >
             {animating ? "⏹ Detener" : "▶ Viaje"}
@@ -677,7 +810,7 @@ export function Cosmos() {
             <button
               onClick={toggleFullscreen}
               className={`rounded-full font-semibold bg-white/10 text-white/60
-                hover:bg-white/20 hover:text-white/80 border border-white/10 transition-all ${fullscreen ? "px-2 py-1 text-[10px]" : "px-3 py-2 text-xs"}`}
+                hover:bg-white/20 hover:text-white/80 border border-white/10 transition-all ${fullscreen ? "px-3 py-1.5 text-xs" : "px-3 py-2 text-xs"}`}
             >
               ⛶
             </button>
@@ -775,57 +908,217 @@ export function Cosmos() {
         </button>
       )}
 
-      {selected && selPos && (
-        <div className="fixed z-50 w-64 max-w-[calc(100vw-1.5rem)]" style={tipPos}>
-          <div className={topHalf ? "mt-2" : "mb-2"}>
-            <div
-              className="bg-gray-900/95 backdrop-blur-md border border-white/10 rounded-xl p-4
-                shadow-2xl shadow-black/60"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                  {selected.name}
-                  {selected.name === "Plutón" && (
-                    <span className="text-[9px] bg-red-500/20 text-red-300 px-1.5 py-0.5 rounded-full font-normal">
-                      Planeta enano
-                    </span>
+      {/* Modal — desktop */}
+      {!isMobile && selected && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => setOpenPlanet(null)}>
+          {/* Nav arrows — fixed outside modal flow */}
+          <button onClick={(e) => { e.stopPropagation(); navigateBody(-1); }}
+            className={`absolute left-[max(0.5rem,calc(50vw-385px))] top-1/2 -translate-y-1/2 z-10
+              w-12 h-12 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md ${accent.border} border
+              ${accent.text} hover:bg-white/20 transition-all text-4xl leading-none shadow-lg shadow-black/40`}>
+            ‹
+          </button>
+          <button onClick={(e) => { e.stopPropagation(); navigateBody(1); }}
+            className={`absolute right-[max(0.5rem,calc(50vw-385px))] top-1/2 -translate-y-1/2 z-10
+              w-12 h-12 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md ${accent.border} border
+              ${accent.text} hover:bg-white/20 transition-all text-4xl leading-none shadow-lg shadow-black/40`}>
+            ›
+          </button>
+
+          <div
+            className={`relative w-[90vw] max-w-[640px] max-h-[85vh] flex flex-col bg-gradient-to-b ${accent.bg} backdrop-blur-xl ${accent.border} border rounded-2xl
+              shadow-[0_8px_60px_rgba(0,0,0,0.7)] animate-[scaleIn_0.25s_ease-out]`}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === "Escape") setOpenPlanet(null); }}
+            tabIndex={-1}
+            ref={(el) => el && el.focus()}
+          >
+            {/* Header */}
+            <div className={`shrink-0 flex items-center justify-center px-6 py-4 border-b ${accent.border}`}>
+              <h3 className={`text-2xl font-bold ${accent.text} flex items-center gap-3`}>
+                {selected.name}
+                {selected.name === "Plutón" && (
+                  <span className={`text-[10px] ${accent.badge} px-2 py-0.5 rounded-full`}>
+                    Planeta enano
+                  </span>
+                )}
+              </h3>
+              <button
+                onClick={() => setOpenPlanet(null)}
+                className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Content — scrollable */}
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+              {/* Imagen */}
+              <div className="relative w-full aspect-[16/9] overflow-hidden" style={{ WebkitMaskImage: "radial-gradient(ellipse 92% 88% at 50% 50%, black 55%, transparent 100%)", maskImage: "radial-gradient(ellipse 92% 88% at 50% 50%, black 55%, transparent 100%)" }}>
+                <img
+                  src={PLANET_IMAGES[selected.name]}
+                  alt={selected.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                    e.target.nextSibling.style.display = "flex";
+                  }}
+                />
+                <div className="absolute inset-0 items-center justify-center text-6xl opacity-0" style={{ display: "none" }}>
+                  {selected.name === "Sol" ? "☀️" : selected.name === "Mercurio" ? "🪨" : selected.name === "Venus" ? "🌋" : selected.name === "Tierra" ? "🌍" : selected.name === "Marte" ? "🔴" : selected.name === "Júpiter" ? "🟠" : selected.name === "Saturno" ? "🪐" : selected.name === "Urano" ? "🔵" : selected.name === "Neptuno" ? "💙" : "🌑"}
+                </div>
+              </div>
+
+              {/* Datos en grilla */}
+              <div className="px-6 pb-6 pt-2">
+                {selected.name === "Plutón" && (
+                  <p className="text-[11px] text-red-400/80 italic mb-3">
+                    ⚠ Ex-planeta desde 2006 (reclasificado por la UAI)
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm mb-4">
+                  <Row label="Tipo" value={selected.type} labelColor={accent.text} />
+                  <Row label="Diámetro" value={selected.diam} labelColor={accent.text} />
+                  {selected.name !== "Sol" && (
+                    <Row label="Distancia del Sol" value={selected.distSol} labelColor={accent.text} />
                   )}
-                </h3>
+                  <Row label="Órbita" value={selected.orbita} labelColor={accent.text} />
+                  <Row label="Temperatura" value={selected.temp} labelColor={accent.text} />
+                  <Row label="Gravedad" value={selected.gravedad} labelColor={accent.text} />
+                  <Row label="Día" value={selected.dia} labelColor={accent.text} />
+                  <Row
+                    label={selected.name === "Sol" ? "Planetas" : "Lunas"}
+                    value={selected.lunas}
+                    accent
+                    labelColor={accent.text}
+                  />
+                  {selected.lunas_nombres && (
+                    <div className="col-span-2">
+                      <Row label="Principales" value={selected.lunas_nombres} labelColor={accent.text} />
+                    </div>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm mb-4">
+                  <Row label="Atmósfera" value={selected.atmosfera} multiline labelColor={accent.text} />
+                  <Row label="Composición" value={selected.composition} multiline labelColor={accent.text} />
+                  {selected.extra && (
+                    <div className="col-span-2">
+                      <Row label="Extra" value={selected.extra} multiline labelColor={accent.text} />
+                    </div>
+                  )}
+                </div>
+                <div className={`border-t ${accent.border} pt-3`}>
+                  <p className="text-gray-400 text-sm leading-relaxed">{selected.fact}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom Sheet — mobile */}
+      {isMobile && selected && (
+        <div className="fixed inset-0 z-50 flex items-end" onClick={() => setOpenPlanet(null)}>
+          <div
+            className={`w-full h-[80vh] flex flex-col bg-gradient-to-b ${accent.bg} backdrop-blur-xl ${accent.border} border-t rounded-t-3xl
+              shadow-[0_-8px_40px_rgba(0,0,0,0.7)] animate-[slideUp_0.3s_ease-out]`}
+            onClick={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
+          >
+            {/* Handle */}
+            <div className="shrink-0 pt-3 pb-2 px-5">
+              <div className={`w-10 h-1 rounded-full mx-auto ${accent.handle}`} />
+            </div>
+
+            {/* Header — fijo */}
+            <div className={`shrink-0 flex items-center justify-between px-5 pb-3 ${accent.headerBg} border-b ${accent.border}`}>
+              <button onClick={() => navigateBody(-1)} className={`${accent.text} opacity-40 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>‹</button>
+              <h3 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
+                {selected.name}
+                {selected.name === "Plutón" && (
+                  <span className={`text-[10px] ${accent.badge} px-2 py-0.5 rounded-full`}>
+                    Planeta enano
+                  </span>
+                )}
+              </h3>
+              <div className="flex items-center gap-2">
+                <button onClick={() => navigateBody(1)} className={`${accent.text} opacity-40 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>›</button>
                 <button
                   onClick={() => setOpenPlanet(null)}
-                  className="text-gray-500 hover:text-white transition-colors text-sm"
+                  className={`w-8 h-8 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}
                 >
                   ✕
                 </button>
               </div>
-              <div className="space-y-1 text-sm">
-                <p className="text-gray-300">
-                  <span className="text-gray-500">Tipo:</span> {selected.type}
-                </p>
+            </div>
+
+            {/* Contenido scrolleable */}
+            <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-20">
+              {/* Imagen del planeta */}
+              <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden mb-4 shadow-[0_0_30px_rgba(0,0,0,0.4)]" style={{ WebkitMaskImage: "radial-gradient(ellipse 90% 85% at 50% 50%, black 60%, transparent 100%)", maskImage: "radial-gradient(ellipse 90% 85% at 50% 50%, black 60%, transparent 100%)" }}>
+                <img
+                  src={PLANET_IMAGES[selected.name]}
+                  alt={selected.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                    e.target.nextSibling.style.display = "flex";
+                  }}
+                />
+                <div
+                  className="absolute inset-0 items-center justify-center text-5xl opacity-0"
+                  style={{ display: "none" }}
+                >
+                  {selected.name === "Sol" ? "☀️"
+                    : selected.name === "Mercurio" ? "🪨"
+                    : selected.name === "Venus" ? "🌋"
+                    : selected.name === "Tierra" ? "🌍"
+                    : selected.name === "Marte" ? "🔴"
+                    : selected.name === "Júpiter" ? "🟠"
+                    : selected.name === "Saturno" ? "🪐"
+                    : selected.name === "Urano" ? "🔵"
+                    : selected.name === "Neptuno" ? "💙"
+                    : "🌑"}
+                </div>
+              </div>
+
+              {/* Datos */}
+              <div className="space-y-3 text-sm">
+                <Row label="Tipo" value={selected.type} labelColor={accent.text} />
                 {selected.name === "Plutón" && (
-                  <p className="text-[10px] text-red-400/80 italic">
+                  <p className="text-[11px] text-red-400/80 italic">
                     ⚠ Ex-planeta desde 2006 (reclasificado por la UAI)
                   </p>
                 )}
-                <p className="text-gray-300">
-                  <span className="text-gray-500">Diámetro:</span> {selected.diam}
-                </p>
-                {selected.name !== "Sol" && (<>
-                  <p className="text-gray-300">
-                    <span className="text-gray-500">Distancia del Sol:</span> {selected.distSol}
-                  </p>
-                  <p className="text-gray-300">
-                    <span className="text-gray-500">Órbita:</span> {selected.orbita}
-                  </p>
-                </>)}
-                <p className="text-gray-300">
-                  <span className="text-gray-500">{selected.name === "Sol" ? "Planetas" : "Lunas"}:</span>{" "}
-                  <span className="text-yellow-400 font-semibold">{selected.lunas}</span>
-                </p>
-                <p className="text-gray-400 text-xs mt-2 leading-relaxed border-t border-white/10 pt-2">
-                  {selected.fact}
-                </p>
+                <Row label="Diámetro" value={selected.diam} labelColor={accent.text} />
+                {selected.name !== "Sol" && (
+                  <Row label="Distancia del Sol" value={selected.distSol} labelColor={accent.text} />
+                )}
+                <Row label="Órbita" value={selected.orbita} labelColor={accent.text} />
+                <Row label="Temperatura" value={selected.temp} labelColor={accent.text} />
+                <Row label="Gravedad" value={selected.gravedad} labelColor={accent.text} />
+                <Row label="Día" value={selected.dia} labelColor={accent.text} />
+                <Row
+                  label={selected.name === "Sol" ? "Planetas" : "Lunas"}
+                  value={selected.lunas}
+                  accent
+                  labelColor={accent.text}
+                />
+                {selected.lunas_nombres && (
+                  <Row label="Principales" value={selected.lunas_nombres} small labelColor={accent.text} />
+                )}
+                <Row label="Atmósfera" value={selected.atmosfera} multiline labelColor={accent.text} />
+                <Row label="Composición" value={selected.composition} multiline labelColor={accent.text} />
+                {selected.extra && <Row label="Extra" value={selected.extra} multiline labelColor={accent.text} />}
+                <div className={`border-t ${accent.border} pt-3 mt-1`}>
+                  <p className="text-gray-400 text-xs leading-relaxed">{selected.fact}</p>
+                </div>
               </div>
             </div>
           </div>
