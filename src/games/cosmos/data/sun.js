@@ -1,0 +1,16 @@
+export const SUN_DATA = {
+  name: "Sol",
+  type: "Estrella enana amarilla (G2V)",
+  diam: "1.391.000 km",
+  distSol: "—",
+  orbita: "—",
+  lunas: 8,
+  temp: "5.500°C (superficie) / 15.000.000°C (núcleo)",
+  gravedad: "274 m/s² (27,9×)",
+  dia: "~25,4 días (ecuador) / ~35 días (polos)",
+  atmosfera: "Corona: millones de °C, se extiende millones de km",
+  composition: "Hidrógeno (73,46%), Helio (24,85%), oxígeno, carbono, hierro",
+  extra: "Edad: ~4.600 millones de años. Tipo espectral G2V. Luminosidad: 3,828 × 10²⁶ W",
+  accent: { handle: "bg-orange-400/40", headerBg: "bg-orange-400/8", border: "border-orange-400/15", text: "text-orange-200", badge: "bg-orange-400/15 text-orange-200", bg: "from-gray-900 via-gray-900/98 to-orange-950/30" },
+  fact: "Representa el 99,86% de la masa del sistema solar. Su temperatura superficial es de ~5.500°C y en el núcleo alcanza los ~15 millones de °C. La luz solar tarda ~8,3 minutos en llegar a la Tierra.",
+};

@@ -1,0 +1,209 @@
+import { PLANET_IMAGES } from "../data/images.js";
+import { Row } from "./Row.jsx";
+
+const FALLBACK_ACCENT = {
+  handle: "bg-white/25", headerBg: "bg-white/5", border: "border-white/5",
+  text: "text-white", badge: "bg-white/10 text-white/60", bg: "from-gray-900 via-gray-900/98 to-gray-800/90",
+};
+
+function EmojiFallback({ name }) {
+  const map = {
+    Sol: "☀️", Mercurio: "🪨", Venus: "🌋", Tierra: "🌍",
+    Marte: "🔴", Júpiter: "🟠", Saturno: "🪐", Urano: "🔵", Neptuno: "💙",
+  };
+  return <span className="text-6xl">{map[name] || "🌑"}</span>;
+}
+
+function ImageSection({ selected }) {
+  return (
+    <div className="relative w-full aspect-[16/9] overflow-hidden" style={{
+      WebkitMaskImage: "radial-gradient(ellipse 92% 88% at 50% 50%, black 55%, transparent 100%)",
+      maskImage: "radial-gradient(ellipse 92% 88% at 50% 50%, black 55%, transparent 100%)",
+    }}>
+      <img
+        src={PLANET_IMAGES[selected.name]}
+        alt={selected.name}
+        loading="lazy"
+        decoding="async"
+        className="w-full h-full object-contain"
+        onError={(e) => {
+          e.target.style.display = "none";
+          const fallback = e.target.parentElement.querySelector("[data-fallback]");
+          if (fallback) fallback.style.display = "flex";
+        }}
+      />
+      <div data-fallback className="absolute inset-0 items-center justify-center opacity-0" style={{ display: "none" }}>
+        <EmojiFallback name={selected.name} />
+      </div>
+    </div>
+  );
+}
+
+function DataGrid({ selected, accent }) {
+  return (
+    <div className="px-6 pb-6 pt-2">
+      {selected.name === "Plutón" && (
+        <p className="text-[11px] text-red-400/80 italic mb-3">
+          ⚠ Ex-planeta desde 2006 (reclasificado por la UAI)
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm mb-4">
+        <Row label="Tipo" value={selected.type} labelColor={accent.text} />
+        <Row label="Diámetro" value={selected.diam} labelColor={accent.text} />
+        {selected.name !== "Sol" && (
+          <Row label="Distancia del Sol" value={selected.distSol} labelColor={accent.text} />
+        )}
+        <Row label="Órbita" value={selected.orbita} labelColor={accent.text} />
+        <Row label="Temperatura" value={selected.temp} labelColor={accent.text} />
+        <Row label="Gravedad" value={selected.gravedad} labelColor={accent.text} />
+        <Row label="Día" value={selected.dia} labelColor={accent.text} />
+        <Row label={selected.name === "Sol" ? "Planetas" : "Lunas"} value={selected.lunas} accent labelColor={accent.text} />
+        {selected.lunas_nombres && (
+          <div className="col-span-2">
+            <Row label="Principales" value={selected.lunas_nombres} labelColor={accent.text} />
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm mb-4">
+        <Row label="Atmósfera" value={selected.atmosfera} multiline labelColor={accent.text} />
+        <Row label="Composición" value={selected.composition} multiline labelColor={accent.text} />
+        {selected.extra && (
+          <div className="col-span-2">
+            <Row label="Extra" value={selected.extra} multiline labelColor={accent.text} />
+          </div>
+        )}
+      </div>
+      <div className={`border-t ${accent.border} pt-3`}>
+        <p className="text-gray-400 text-sm leading-relaxed">{selected.fact}</p>
+      </div>
+    </div>
+  );
+}
+
+function DataList({ selected, accent }) {
+  return (
+    <div className="space-y-3 text-sm">
+      <Row label="Tipo" value={selected.type} labelColor={accent.text} />
+      {selected.name === "Plutón" && (
+        <p className="text-[11px] text-red-400/80 italic">
+          ⚠ Ex-planeta desde 2006 (reclasificado por la UAI)
+        </p>
+      )}
+      <Row label="Diámetro" value={selected.diam} labelColor={accent.text} />
+      {selected.name !== "Sol" && (
+        <Row label="Distancia del Sol" value={selected.distSol} labelColor={accent.text} />
+      )}
+      <Row label="Órbita" value={selected.orbita} labelColor={accent.text} />
+      <Row label="Temperatura" value={selected.temp} labelColor={accent.text} />
+      <Row label="Gravedad" value={selected.gravedad} labelColor={accent.text} />
+      <Row label="Día" value={selected.dia} labelColor={accent.text} />
+      <Row label={selected.name === "Sol" ? "Planetas" : "Lunas"} value={selected.lunas} accent labelColor={accent.text} />
+      {selected.lunas_nombres && (
+        <Row label="Principales" value={selected.lunas_nombres} small labelColor={accent.text} />
+      )}
+      <Row label="Atmósfera" value={selected.atmosfera} multiline labelColor={accent.text} />
+      <Row label="Composición" value={selected.composition} multiline labelColor={accent.text} />
+      {selected.extra && <Row label="Extra" value={selected.extra} multiline labelColor={accent.text} />}
+      <div className={`border-t ${accent.border} pt-3 mt-1`}>
+        <p className="text-gray-400 text-xs leading-relaxed">{selected.fact}</p>
+      </div>
+    </div>
+  );
+}
+
+export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, onNavigate, modalScrollRef }) {
+  const accent = themeAccent || FALLBACK_ACCENT;
+
+  if (isMobile) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-end" onClick={onClose}>
+        <div
+          className={`w-full h-[80vh] flex flex-col bg-gradient-to-b ${accent.bg} backdrop-blur-xl ${accent.border} border-t rounded-t-3xl
+            shadow-[0_-8px_40px_rgba(0,0,0,0.7)] animate-[slideUp_0.3s_ease-out]`}
+          onClick={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+        >
+          <div className="shrink-0 pt-3 pb-2 px-5">
+            <div className={`w-10 h-1 rounded-full mx-auto ${accent.handle}`} />
+          </div>
+          <div className={`shrink-0 flex items-center justify-between px-5 pb-3 ${accent.headerBg} border-b ${accent.border}`}>
+            <button onClick={() => onNavigate(-1)} className={`${accent.text} opacity-40 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>‹</button>
+            <h3 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
+              {selected.name}
+              {selected.name === "Plutón" && (
+                <span className={`text-[10px] ${accent.badge} px-2 py-0.5 rounded-full`}>Planeta enano</span>
+              )}
+            </h3>
+            <div className="flex items-center gap-2">
+              <button onClick={() => onNavigate(1)} className={`${accent.text} opacity-40 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>›</button>
+              <button onClick={onClose} className={`w-8 h-8 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}>✕</button>
+            </div>
+          </div>
+          <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-20">
+            <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden mb-4 shadow-[0_0_30px_rgba(0,0,0,0.4)]" style={{
+              WebkitMaskImage: "radial-gradient(ellipse 90% 85% at 50% 50%, black 60%, transparent 100%)",
+              maskImage: "radial-gradient(ellipse 90% 85% at 50% 50%, black 60%, transparent 100%)",
+            }}>
+              <img
+                src={PLANET_IMAGES[selected.name]}
+                alt={selected.name}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  e.target.style.display = "none";
+                  const fallback = e.target.parentElement.querySelector("[data-fallback]");
+                  if (fallback) fallback.style.display = "flex";
+                }}
+              />
+              <div data-fallback className="absolute inset-0 items-center justify-center text-5xl opacity-0" style={{ display: "none" }}>
+                <EmojiFallback name={selected.name} />
+              </div>
+            </div>
+            <DataList selected={selected} accent={accent} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
+      <button onClick={(e) => { e.stopPropagation(); onNavigate(-1); }}
+        className={`absolute left-[max(0.5rem,calc(50vw-385px))] top-1/2 -translate-y-1/2 z-10
+          w-12 h-12 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md ${accent.border} border
+          ${accent.text} hover:bg-white/20 transition-all text-4xl leading-none shadow-lg shadow-black/40`}>
+        ‹
+      </button>
+      <button onClick={(e) => { e.stopPropagation(); onNavigate(1); }}
+        className={`absolute right-[max(0.5rem,calc(50vw-385px))] top-1/2 -translate-y-1/2 z-10
+          w-12 h-12 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md ${accent.border} border
+          ${accent.text} hover:bg-white/20 transition-all text-4xl leading-none shadow-lg shadow-black/40`}>
+        ›
+      </button>
+
+      <div
+        className={`relative w-[90vw] max-w-[640px] max-h-[85vh] flex flex-col bg-gradient-to-b ${accent.bg} backdrop-blur-xl ${accent.border} border rounded-2xl
+          shadow-[0_8px_60px_rgba(0,0,0,0.7)] animate-[scaleIn_0.25s_ease-out]`}
+        onClick={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
+      >
+        <div className={`shrink-0 flex items-center justify-center px-6 py-4 border-b ${accent.border}`}>
+          <h3 className={`text-2xl font-bold ${accent.text} flex items-center gap-3`}>
+            {selected.name}
+            {selected.name === "Plutón" && (
+              <span className={`text-[10px] ${accent.badge} px-2 py-0.5 rounded-full`}>Planeta enano</span>
+            )}
+          </h3>
+          <button onClick={onClose} className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}>✕</button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <ImageSection selected={selected} />
+          <DataGrid selected={selected} accent={accent} />
+        </div>
+      </div>
+    </div>
+  );
+}
