@@ -19,6 +19,7 @@ export function Cosmos() {
   const [fullscreen, setFullscreen] = useState(false);
   const [hasAnimated, setHasAnimated] = useState(false);
   const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
+  const [controlsOpacity, setControlsOpacity] = useState(0.5);
 
   const orbitSpeeds = useMemo(() => computeOrbitSpeeds(PLANETS), []);
 
@@ -124,6 +125,7 @@ export function Cosmos() {
   }, []);
 
   const onPointerDown = useCallback((e) => {
+    setControlsOpacity(0.25);
     if (e.pointerType === "touch") return;
     wasDraggedRef.current = false;
     dragRef.current = { startX: e.clientX, startY: e.clientY, panX: 0, panY: 0, moved: false };
@@ -150,6 +152,7 @@ export function Cosmos() {
   }, []);
 
   const onTouchStart = useCallback((e) => {
+    setControlsOpacity(0.25);
     if (e.touches.length === 1) {
       wasDraggedRef.current = false;
       dragRef.current = { startX: e.touches[0].clientX, startY: e.touches[0].clientY, panX: 0, panY: 0, moved: false };
@@ -226,6 +229,9 @@ export function Cosmos() {
         fullscreen={fullscreen}
         animating={animating}
         speedMultiplier={speedMultiplier}
+        controlsOpacity={controlsOpacity}
+        isMobile={isMobile}
+        onControlsActive={() => setControlsOpacity(0.9)}
         onCentrar={handleCentrar}
         onZoomIn={() => setZoom((z) => Math.min(z + 0.25, 3))}
         onZoomOut={() => setZoom((z) => Math.max(z - 0.25, 0.3))}
