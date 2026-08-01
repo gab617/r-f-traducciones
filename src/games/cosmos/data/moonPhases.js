@@ -1,0 +1,68 @@
+export const LUNAR_CYCLE_DAYS = 29.53;
+
+export const MOON_PHASES = [
+  {
+    id: "luna-nueva",
+    nameEs: "Luna Nueva",
+    nameEn: "New Moon",
+    emoji: "🌑",
+    day: 0,
+    desc: "La Luna queda entre la Tierra y el Sol: su cara visible está a oscuras.",
+  },
+  {
+    id: "creciente",
+    nameEs: "Luna Creciente",
+    nameEn: "Waxing Crescent",
+    emoji: "🌒",
+    day: 3.69,
+    desc: "Aparece un borde iluminado a la derecha: la Luna va creciendo.",
+  },
+  {
+    id: "cuarto-creciente",
+    nameEs: "Cuarto Creciente",
+    nameEn: "First Quarter",
+    emoji: "🌓",
+    day: 7.38,
+    desc: "Vemos iluminada la mitad derecha de la Luna.",
+  },
+  {
+    id: "gibosa-creciente",
+    nameEs: "Gibosa Creciente",
+    nameEn: "Waxing Gibbous",
+    emoji: "🌔",
+    day: 11.07,
+    desc: "Más de la mitad está iluminada, camino a la Luna Llena.",
+  },
+  {
+    id: "luna-llena",
+    nameEs: "Luna Llena",
+    nameEn: "Full Moon",
+    emoji: "🌕",
+    day: 14.77,
+    desc: "Toda la cara visible está iluminada: el Sol la alumbra de frente.",
+  },
+  {
+    id: "gibosa-menguante",
+    nameEs: "Gibosa Menguante",
+    nameEn: "Waning Gibbous",
+    emoji: "🌖",
+    day: 18.46,
+    desc: "La luz comienza a perderse por la derecha.",
+  },
+  {
+    id: "cuarto-menguante",
+    nameEs: "Cuarto Menguante",
+    nameEn: "Last Quarter",
+    emoji: "🌗",
+    day: 22.15,
+    desc: "Vemos iluminada la mitad izquierda de la Luna.",
+  },
+  {
+    id: "menguante",
+    nameEs: "Luna Menguante",
+    nameEn: "Waning Crescent",
+    emoji: "🌘",
+    day: 25.84,
+    desc: "Queda solo un borde iluminado a la izquierda.",
+  },
+];

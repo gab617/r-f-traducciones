@@ -1,12 +1,18 @@
 import { NavLink, useLocation } from "react-router-dom";
 
-const DEFAULT = [{ to: "/", icon: "/homeimg.png", label: "Inicio" }];
+const DEFAULT = [{ to: "/", icon: "/homeimg.png", label: "Inicio", end: true }];
 
 const HOME_LINKS = [
-  { to: "/", icon: "/homeimg.png", label: "Inicio" },
+  { to: "/", icon: "/homeimg.png", label: "Inicio", end: true },
   { to: "/categorias", icon: "/categs.png", label: "Inglés" },
   { to: "/play/math", icon: "🧮", label: "Matemáticas" },
   { to: "/play/cosmos", icon: "🚀", label: "Cosmos" },
+];
+
+const COSMOS_LINKS = [
+  { to: "/", icon: "/homeimg.png", label: "Inicio", end: true },
+  { to: "/play/cosmos", icon: "🪐", label: "Sistema Solar", end: true },
+  { to: "/play/cosmos/luna", icon: "🌙", label: "Luna" },
 ];
 
 const VOCAB_LINKS = [
@@ -20,6 +26,7 @@ const VOCAB_ROUTES = ["/categorias", "/seleccion", "/acierts", "/translations"];
 
 function getLinks(pathname) {
   if (pathname === "/") return HOME_LINKS;
+  if (pathname.startsWith("/play/cosmos")) return COSMOS_LINKS;
   if (VOCAB_ROUTES.some((r) => pathname.startsWith(r))) return VOCAB_LINKS;
   return DEFAULT;
 }
@@ -31,11 +38,11 @@ export function NavBar() {
   return (
     <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full sm:w-[90%] max-w-2xl z-50">
       <div className="flex items-center justify-around bg-gray-900/85 backdrop-blur-lg border-t border-white/10 rounded-t-2xl px-1 py-1 shadow-2xl shadow-black/50">
-        {links.map(({ to, icon, label }) => (
+        {links.map(({ to, icon, label, end }) => (
           <NavLink
             key={to}
             to={to}
-            end={to === "/"}
+            end={end}
             className={({ isActive }) => `
               flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl transition-all duration-200
               ${isActive
@@ -49,7 +56,7 @@ export function NavBar() {
             ) : (
               <span className="text-lg sm:text-xl leading-none">{icon}</span>
             )}
-            <span className="text-[10px] sm:text-xs font-medium text-white/80">
+            <span className="text-[10px] sm:text-xs font-medium text-white/80 leading-tight text-center">
               {label}
             </span>
           </NavLink>

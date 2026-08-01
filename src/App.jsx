@@ -10,6 +10,8 @@ import { Traducciones } from "./pages/Traducciones/Traducciones";
 import { NavBar } from "./components/NavBar/NavBar";
 import { MathGame } from "./games/math/MathGame";
 import { Cosmos } from "./games/cosmos/Cosmos";
+import { SolarSystem } from "./games/cosmos/SolarSystem";
+import { MoonPhases } from "./games/cosmos/MoonPhases";
 
 function TopBarContent() {
   const { user, sessionPoints, rachaSession, mathSessionPoints, mathRachaSession } = useContext(AppContext);
@@ -18,7 +20,7 @@ function TopBarContent() {
   if (location.pathname === "/") return null;
 
   const isMath = location.pathname === "/play/math";
-  const isCosmos = location.pathname === "/play/cosmos";
+  const isCosmos = location.pathname.startsWith("/play/cosmos");
 
   if (isCosmos) {
     return (
@@ -69,7 +71,10 @@ function App() {
           <Route path="/categorias" element={data ? <Categorias /> : null} />
           <Route path="/seleccion" element={data ? <Seleccion /> : null} />
           <Route path="/play/math" element={<MathGame />} />
-          <Route path="/play/cosmos" element={<Cosmos />} />
+          <Route path="/play/cosmos" element={<Cosmos />}>
+            <Route index element={<SolarSystem />} />
+            <Route path="luna" element={<MoonPhases />} />
+          </Route>
           <Route path="/acierts" element={<Aciertos />} />
           <Route path="/translations" element={<Traducciones />} />
         </Routes>
