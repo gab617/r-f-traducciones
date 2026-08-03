@@ -12,6 +12,8 @@ import { MathGame } from "./games/math/MathGame";
 import { Cosmos } from "./games/cosmos/Cosmos";
 import { SolarSystem } from "./games/cosmos/SolarSystem";
 import { MoonPhases } from "./games/cosmos/MoonPhases";
+import { Aventura } from "./games/aventura/Aventura";
+import { AventuraBoard } from "./games/aventura/AventuraBoard";
 
 function TopBarContent() {
   const { user, sessionPoints, rachaSession, mathSessionPoints, mathRachaSession } = useContext(AppContext);
@@ -21,6 +23,7 @@ function TopBarContent() {
 
   const isMath = location.pathname === "/play/math";
   const isCosmos = location.pathname.startsWith("/play/cosmos");
+  const isAventura = location.pathname.startsWith("/play/aventura");
 
   if (isCosmos) {
     return (
@@ -32,6 +35,20 @@ function TopBarContent() {
           </span>
         </h1>
         <div className="text-white text-end mr-2">🚀 Cosmos</div>
+      </div>
+    );
+  }
+
+  if (isAventura) {
+    return (
+      <div className="flex sm:gap-3 items-center mx-auto justify-between w-[100%]">
+        <h1 className="text-white mt-2 ml-2 sm:ml-0">
+          Hola!{" "}
+          <span className="font-bold text-yellow-400">
+            {user.user ? user.user : "guest"}
+          </span>
+        </h1>
+        <div className="text-white text-end mr-2">🗺️ Aventura</div>
       </div>
     );
   }
@@ -74,6 +91,9 @@ function App() {
           <Route path="/play/cosmos" element={<Cosmos />}>
             <Route index element={<SolarSystem />} />
             <Route path="luna" element={<MoonPhases />} />
+          </Route>
+          <Route path="/play/aventura" element={<Aventura />}>
+            <Route index element={<AventuraBoard />} />
           </Route>
           <Route path="/acierts" element={<Aciertos />} />
           <Route path="/translations" element={<Traducciones />} />

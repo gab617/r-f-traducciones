@@ -1,0 +1,214 @@
+.aventura-lane-flow {
+  animation: aventura-lane-flow 1.3s linear infinite;
+}
+
+@keyframes aventura-lane-flow {
+  to {
+    stroke-dashoffset: -3.55;
+  }
+}
+
+.aventura-node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aventura-node-pulse 1.4s ease-out infinite;
+}
+
+@keyframes aventura-node-pulse {
+  0% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.aventura-token-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aventura-token-glow 2.2s ease-in-out infinite;
+}
+
+@keyframes aventura-token-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.55);
+  }
+}
+
+.aventura-base-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aventura-base-glow 2.6s ease-in-out infinite;
+}
+
+@keyframes aventura-base-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.18);
+  }
+}
+
+.aventura-river {
+  animation: aventura-river 3s ease-in-out infinite;
+}
+
+@keyframes aventura-river {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+.aventura-flow {
+  animation: laneFlow 2s linear infinite;
+}
+
+@keyframes laneFlow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+
+.aventura-energy {
+  animation: energyMove 1.5s ease-in-out infinite;
+}
+
+@keyframes energyMove {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.aventura-particle {
+  animation: particleFloat 3s ease-in-out infinite;
+}
+
+@keyframes particleFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+.aventura-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ringRotate 8s linear infinite;
+}
+
+@keyframes ringRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.aventura-star {
+  animation: starBlink 2.5s ease-in-out infinite;
+}
+
+@keyframes starBlink {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.aventura-node-land {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aventura-node-land 0.55s ease-out;
+}
+
+@keyframes aventura-node-land {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.3);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.aventura-node-fail {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: aventura-node-fail 0.45s ease-out;
+}
+
+@keyframes aventura-node-fail {
+  0% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.aventura-shake {
+  animation: aventura-shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes aventura-shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(2px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-4px);
+  }
+  40%,
+  60% {
+    transform: translateX(4px);
+  }
+}

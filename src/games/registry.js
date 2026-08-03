@@ -25,4 +25,12 @@ export const GAMES = [
     bgColor: "from-indigo-600 to-purple-600",
     route: "/play/cosmos",
   },
+  {
+    id: "aventura",
+    name: "Aventura",
+    description: "Recorré el tablero con caminos y avanzá respondiendo preguntas de todas las categorías.",
+    icon: "🗺️",
+    bgColor: "from-emerald-600 to-teal-500",
+    route: "/play/aventura",
+  },
 ];
