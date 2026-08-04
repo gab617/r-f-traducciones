@@ -110,13 +110,24 @@ export const STORIES = {
             ],
           },
         ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/reino-ciudadela/ingles/incorrecta/parada-7.png",
+                emoji: "🚪",
+                text: "El portón dorado permanece cerrado. Tus palabras no eran las del reino... Probá de nuevo, el idioma espera por vos.",
+              },
+            ],
+          },
+        ],
       },
       retry: {
         0: [
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/ingles/volver/parada-0.png",
+                img: "/aventura/reino-ciudadela/ingles/entrada/parada-0.png",
                 emoji: "🧭",
                 text: "Volviste al mapa... El guardián te espera con una prueba nueva. La palabra es distinta, el objetivo es el mismo: avanzar.",
               },
@@ -127,9 +138,25 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/ingles/volver/parada-3.png",
+                img: "/aventura/reino-ciudadela/ingles/entrada/parada-3.png",
                 emoji: "🗝️",
                 text: "El candado sigue ahí, pero el guardián cambió la contraseña. Escuchá bien la nueva pista.",
+              },
+              {
+                img: "/aventura/reino-ciudadela/ingles/entrada/parada-3-f2.png",
+                emoji: "🗝️",
+                text: "El guardián vuelve a mostrarte la señal. Esta vez la contraseña es nueva: prestá atención a las almenas.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/reino-ciudadela/ingles/entrada/parada-7.png",
+                emoji: "🗺️",
+                text: "Volviste a las murallas de la Ciudadela. El portón dorado te vuelve a retar con palabras nuevas. El reino sigue esperando.",
               },
             ],
           },
@@ -138,7 +165,7 @@ export const STORIES = {
       gameOver: {
         frames: [
           {
-            img: "/aventura/reino-ciudadela/ingles/gameover/fin.png",
+            img: "/aventura/reino-ciudadela/ingles/entrada/parada-0.png",
             emoji: "🌧️",
             text: "Tantos intentos apagaron la antorcha del camino... El sendero de Inglés se cierra por ahora. Podés volver a intentarlo desde el campamento.",
           },
@@ -175,7 +202,7 @@ export const STORIES = {
             {
               img: "/aventura/reino-ciudadela/mate/entrada/parada-7.png",
               emoji: "🏰",
-              text: "La Ciudadela finalmente aparece ante vos es majestuosa a la vista esta entrada. Sus antiguas puertas solo se abren a quienes superan la última prueba del conocimiento.",
+              text: "La Ciudadela finalmente aparece ante vos, majestuosa a la vista. Sus antiguas puertas solo se abren a quienes superan la última prueba del conocimiento.",
             },
             {
               img: "/aventura/reino-ciudadela/mate/entrada/parada-7-f2.png",
@@ -235,9 +262,21 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/mate/incorrecta/parada-3.png",
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-3.png",
                 emoji: "⚙️",
                 text: "La maquinaria intenta activarse, pero vuelve a detenerse. Todavía falta descubrir la solución.",
+              },
+            ],
+          },
+        ],
+
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-7.png",
+                emoji: "🧮",
+                text: "La puerta levadiza no responde al intento. El mecanismo permanece inmóvil, esperando que el número correcto vuelva a ser encontrado.",
               },
             ],
           },
@@ -249,7 +288,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/mate/volver/parada-0.png",
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-0.png",
                 emoji: "🧠",
                 text: "El puente vuelve a ofrecerte una nueva oportunidad. Cada desafío pone a prueba una forma distinta de razonar.",
               },
@@ -261,9 +300,31 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/mate/volver/parada-3.png",
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-3.png",
                 emoji: "🔄",
                 text: "La maquinaria reorganiza sus piezas. Tal vez esta vez descubras cómo hacerla funcionar.",
+              },
+              {
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-3-f2.png",
+                emoji: "⚙️",
+                text: "El mecanismo gira a medias y deja ver una pieza distinta. La solución cambió, pero sigue a tu alcance.",
+              },
+            ],
+          },
+        ],
+
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-7.png",
+                emoji: "🪛",
+                text: "Volvés ante la puerta levadiza de la Ciudadela. Sus engranajes vuelven a desafiarte con una cuenta nueva.",
+              },
+              {
+                img: "/aventura/reino-ciudadela/mate/entrada/parada-7-f2.png",
+                emoji: "🏰",
+                text: "Los engranajes de la puerta levadiza vuelven a girar en silencio. La Ciudadela sigue esperando tu cálculo.",
               },
             ],
           },
@@ -273,7 +334,7 @@ export const STORIES = {
       gameOver: {
         frames: [
           {
-            img: "/aventura/reino-ciudadela/mate/gameover/fin.png",
+            img: "/aventura/reino-ciudadela/mate/entrada/parada-0.png",
             emoji: "🌙",
             text: "La Ciudadela seguirá esperando. Cuando decidas regresar, nuevos desafíos pondrán a prueba tu ingenio.",
           },
@@ -377,6 +438,17 @@ export const STORIES = {
             ],
           },
         ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/reino-ciudadela/cosmos/incorrecta/parada-7.png",
+                emoji: "🌒",
+                text: "La entrada se mantiene cerrada y el cielo se oscurece, demostrando que solo entrarán los que aprendan.",
+              },
+            ],
+          },
+        ],
       },
 
       retry: {
@@ -384,7 +456,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/cosmos/volver/parada-0.png",
+                img: "/aventura/reino-ciudadela/cosmos/entrada/parada-0.png",
                 emoji: "✨",
                 text: "Las estrellas vuelven a aparecer entre las nubes. Tal vez esta vez encuentres el camino.",
               },
@@ -396,9 +468,31 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/cosmos/volver/parada-3.png",
+                img: "/aventura/reino-ciudadela/cosmos/entrada/parada-3.png",
                 emoji: "🔭",
                 text: "El observatorio ajusta nuevamente sus antiguos lentes. Una nueva oportunidad te espera.",
+              },
+              {
+                img: "/aventura/reino-ciudadela/cosmos/entrada/parada-3-f2.png",
+                emoji: "🔭",
+                text: "El telescopio se reajusta y apunta a un astro nuevo. Obsérvalo con calma: la respuesta está en el cielo.",
+              },
+            ],
+          },
+        ],
+
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/reino-ciudadela/cosmos/entrada/parada-7.png",
+                emoji: "🔭",
+                text: "Aquí estamos nuevamente, el cielo siempre espera una respuesta.",
+              },
+              {
+                img: "/aventura/reino-ciudadela/cosmos/entrada/parada-7-f2.png",
+                emoji: "🌌",
+                text: "El cielo cambió de estrellas. Mirá con atención y la respuesta volverá a brillar.",
               },
             ],
           },
@@ -408,7 +502,7 @@ export const STORIES = {
       gameOver: {
         frames: [
           {
-            img: "/aventura/reino-ciudadela/cosmos/gameover/fin.png",
+            img: "/aventura/reino-ciudadela/cosmos/entrada/parada-0.png",
             emoji: "🌑",
             text: "La noche vuelve a cubrir el reino. Cuando regreses, el firmamento volverá a guiar tu aventura.",
           },
