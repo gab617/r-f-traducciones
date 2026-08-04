@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import Lives from "./Lives.jsx";
 import Options from "./Options.jsx";
+import StoryView from "./StoryView.jsx";
 
 function Scenario({
   current,
@@ -14,16 +15,34 @@ function Scenario({
   progress,
   total,
   canLeave,
+  storyPhase,
+  storyScene,
+  outcomeType,
+  onStoryContinue,
   onAnswer,
   onRetry,
   onClose,
 }) {
   if (!current && !gameOver) return null;
 
+  const showStory = storyPhase === "story" || storyPhase === "outcome";
+  const phaseLabel = storyPhase === "story" ? "Historia" : storyPhase === "outcome" ? "Desenlace" : "Escenario";
+  const tone = outcomeType === "correct" ? "success" : outcomeType ? "danger" : "lane";
+  const actionLabel =
+    storyPhase !== "outcome"
+      ? "Continuar ▶"
+      : outcomeType === "correct"
+      ? "¡Adelante! ▶"
+      : outcomeType === "wrong"
+      ? "Entendido"
+      : "Continuar";
+
   return (
     <div
       className="absolute inset-0 z-20 overflow-y-auto bg-black/70 backdrop-blur-sm"
-      onClick={onClose}
+      onClick={() => {
+        if (!showStory) onClose();
+      }}
     >
       <div
         className="min-h-full flex items-center justify-center p-4"
@@ -53,78 +72,98 @@ function Scenario({
           </div>
 
           {gameOver ? (
-              <div className="text-center py-6">
-                <div className="text-4xl mb-2">💔</div>
-                <p className="font-bold text-white">¡Te quedaste sin vidas!</p>
-                <p className="text-xs text-white/60 mt-1 mb-4">
-                  {canLeave
-                    ? `El camino ${lane.short} queda bloqueado hasta que reintentes su parada.`
-                    : "Reintentá la parada para volver a tener 3 vidas."}
-                </p>
-                <div className="grid gap-2">
-                  <button
-                    onClick={onRetry}
-                    className="w-full rounded-xl py-2.5 text-sm font-bold text-white bg-emerald-500/20 border border-emerald-400/40 hover:bg-emerald-500/30 active:scale-[0.98] transition-all"
-                  >
-                    🔁 Reintentar parada (repone 3 vidas)
-                  </button>
-                  {canLeave && (
-                    <button
-                      onClick={onClose}
-                      className="w-full rounded-xl py-2.5 text-sm font-bold text-white/70 bg-white/5 border border-white/10 hover:bg-white/10 active:scale-[0.98] transition-all"
-                    >
-                      🚪 Ir a otro camino
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="mb-3 flex items-baseline justify-between">
-                  <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
-                    Parada {progress}/{total}
-                  </span>
-                  <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">Escenario</span>
-                </div>
-                <h3 className="text-base font-bold text-white mb-4 leading-snug">{current.q}</h3>
-
-                {current.img ? (
-                  <div className="mb-4 overflow-hidden rounded-xl border border-white/10 bg-black/40">
-                    <img
-                      src={current.img}
-                      alt={current.q}
-                      loading="lazy"
-                      className="h-40 w-full object-cover"
-                    />
-                  </div>
-                ) : null}
-
-                <Options
-                  options={current.options}
-                  disabled={feedback === "correct"}
-                  selectedAnswer={selectedAnswer}
-                  correctIdx={current.correct}
-                  onSelect={onAnswer}
-                />
-
-                {feedback === "wrong" && (
-                  <p className="mt-3 text-center text-xs font-semibold text-rose-300">
-                    ❌ Fallaste · te quedan {lives} {lives === 1 ? "vida" : "vidas"}
-                  </p>
-                )}
-
+            <div className="text-center py-6">
+              <div className="text-4xl mb-2">💔</div>
+              <p className="font-bold text-white">¡Te quedaste sin vidas!</p>
+              <p className="text-xs text-white/60 mt-1 mb-4">
+                {canLeave
+                  ? `El camino ${lane.short} queda bloqueado hasta que reintentes su parada.`
+                  : "Reintentá la parada para volver a tener 3 vidas."}
+              </p>
+              <div className="grid gap-2">
                 <button
-                  onClick={onClose}
-                  className="mt-4 w-full rounded-xl py-2 text-xs text-white/50 hover:text-white/80 transition-colors"
+                  onClick={onRetry}
+                  className="w-full rounded-xl py-2.5 text-sm font-bold text-white bg-emerald-500/20 border border-emerald-400/40 hover:bg-emerald-500/30 active:scale-[0.98] transition-all"
                 >
-                  Cerrar
+                  🔁 Reintentar parada (repone 3 vidas)
                 </button>
-              </>
-            )}
-          </div>
+                {canLeave && (
+                  <button
+                    onClick={onClose}
+                    className="w-full rounded-xl py-2.5 text-sm font-bold text-white/70 bg-white/5 border border-white/10 hover:bg-white/10 active:scale-[0.98] transition-all"
+                  >
+                    🚪 Ir a otro camino
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : showStory ? (
+            <>
+              <div className="mb-3 flex items-baseline justify-between">
+                <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
+                  Parada {progress}/{total}
+                </span>
+                <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
+                  {phaseLabel}
+                </span>
+              </div>
+              <StoryView
+                scene={storyScene}
+                lane={lane}
+                tone={tone}
+                actionLabel={actionLabel}
+                onContinue={onStoryContinue}
+              />
+            </>
+          ) : (
+            <>
+              <div className="mb-3 flex items-baseline justify-between">
+                <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
+                  Parada {progress}/{total}
+                </span>
+                <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
+                  Escenario
+                </span>
+              </div>
+              <h3 className="text-base font-bold text-white mb-4 leading-snug">{current.q}</h3>
+
+              {current.img ? (
+                <div className="mb-4 overflow-hidden rounded-xl border border-white/10 bg-black/40">
+                  <img
+                    src={current.img}
+                    alt={current.q}
+                    loading="lazy"
+                    className="h-40 w-full object-cover"
+                  />
+                </div>
+              ) : null}
+
+              <Options
+                options={current.options}
+                disabled={feedback === "correct"}
+                selectedAnswer={selectedAnswer}
+                correctIdx={current.correct}
+                onSelect={onAnswer}
+              />
+
+              {feedback === "wrong" && (
+                <p className="mt-3 text-center text-xs font-semibold text-rose-300">
+                  ❌ Fallaste · te quedan {lives} {lives === 1 ? "vida" : "vidas"}
+                </p>
+              )}
+
+              <button
+                onClick={onClose}
+                className="mt-4 w-full rounded-xl py-2 text-xs text-white/50 hover:text-white/80 transition-colors"
+              >
+                Cerrar
+              </button>
+            </>
+          )}
         </div>
       </div>
-    );
-  }
+    </div>
+  );
+}
 
 export default Scenario;

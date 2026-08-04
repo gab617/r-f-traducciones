@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildRoute, freshQuestion } from "../data/scenarios.js";
+import { useStory } from "./useStory.js";
 
 function freshLives(map) {
   return Object.fromEntries(map.lanes.map((l) => [l.id, map.maxLives]));
 }
 
+const STORY_HINT = "💔 Perdiste una vida · tocá la ✗ para reintentar";
+
 export function useTrivia({ board, map }) {
   const { selected, selectedId, distance, trail, goToNode, moveLateral, resetRunProgress, resetAllProgress } = board;
+  const story = useStory({ map });
   const maxLives = map.maxLives;
   const nNodes = map.nNodes;
 
@@ -22,12 +26,23 @@ export function useTrivia({ board, map }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [hint, setHint] = useState(null);
   const [targetIdx, setTargetIdx] = useState(null);
+  const [storyPhase, setStoryPhase] = useState("closed");
+  const [storyScene, setStoryScene] = useState(null);
+  const [pendingOutcome, setPendingOutcome] = useState(null);
 
   const timerRef = useRef(null);
   const hintTimerRef = useRef(null);
+  const openSeqRef = useRef(0);
 
   useEffect(() => () => clearTimeout(timerRef.current), []);
   useEffect(() => () => clearTimeout(hintTimerRef.current), []);
+
+  useEffect(() => {
+    if (!story.mode) {
+      setStoryScene(null);
+      setStoryPhase("trivia");
+    }
+  }, [story.mode]);
 
   useEffect(() => {
     setLivesByLane(freshLives(map));
@@ -60,6 +75,13 @@ export function useTrivia({ board, map }) {
     if (finished) setModalOpen(false);
   }, [finished]);
 
+  const resetStoryFlow = useCallback(() => {
+    openSeqRef.current++;
+    setStoryPhase("closed");
+    setStoryScene(null);
+    setPendingOutcome(null);
+  }, []);
+
   const startGame = useCallback(
     (s) => {
       resetAllProgress();
@@ -75,95 +97,201 @@ export function useTrivia({ board, map }) {
       setModalOpen(false);
       setHint(null);
       setTargetIdx(null);
+      story.resetAll();
+      resetStoryFlow();
     },
-    [resetAllProgress, maxLives, map]
+    [resetAllProgress, maxLives, map, story, resetStoryFlow]
   );
 
   const openScenario = useCallback(
-    (lane, target) => {
+    async (lane, target) => {
       const l = lane || selected;
       if (!l || finished || gameOverLaneId === l.id) return;
-      setRouteByLane((prev) =>
-        prev[l.id] ? prev : { ...prev, [l.id]: buildRoute(l.pool, nNodes) }
-      );
+      const seq = ++openSeqRef.current;
+      const idx = target ?? distance;
+
+      if (story.isFailed(l, idx)) {
+        setRouteByLane((prev) => {
+          const old = prev[l.id] || buildRoute(l.pool, nNodes);
+          const next = [...old];
+          next[idx] = freshQuestion(l.pool, old);
+          return { ...prev, [l.id]: next };
+        });
+      } else {
+        setRouteByLane((prev) => (prev[l.id] ? prev : { ...prev, [l.id]: buildRoute(l.pool, nNodes) }));
+      }
+
       setTargetIdx(target ?? null);
       setSelectedAnswer(null);
       setFeedback(null);
+
+      if (!story.mode) {
+        setStoryScene(null);
+        setStoryPhase("trivia");
+        setModalOpen(true);
+        return;
+      }
+
+      let scene = null;
+      if (story.isFailed(l, idx)) {
+        scene = await story.resolve("retry", l, { idx, variant: story.getFails(l, idx) });
+      } else if (!story.hasSeen(l, idx)) {
+        scene = await story.resolve("paradas", l, { idx });
+        if (scene) story.markSeen(l, idx);
+      }
+
+      if (seq !== openSeqRef.current) return;
+      setStoryScene(scene);
+      setStoryPhase(scene ? "story" : "trivia");
       setModalOpen(true);
     },
-    [selected, finished, gameOverLaneId, nNodes]
+    [selected, finished, gameOverLaneId, distance, nNodes, story]
   );
 
-  const closeModal = useCallback(() => setModalOpen(false), []);
+  const closeModal = useCallback(() => {
+    openSeqRef.current++;
+    setStoryPhase("closed");
+    setStoryScene(null);
+    setPendingOutcome(null);
+    setModalOpen(false);
+  }, []);
+
+  const continueStory = useCallback(() => {
+    if (storyPhase === "story") {
+      setStoryScene(null);
+      setStoryPhase("trivia");
+      return;
+    }
+    if (storyPhase !== "outcome") return;
+    const p = pendingOutcome;
+    setStoryPhase("closed");
+    setStoryScene(null);
+    setPendingOutcome(null);
+    if (!p) return;
+
+    if (p.type === "correct") {
+      setModalOpen(false);
+      goToNode(p.lane, p.idx);
+      setTargetIdx(null);
+      setSelectedAnswer(null);
+      setFeedback(null);
+    } else if (p.type === "wrong") {
+      setModalOpen(false);
+      setTargetIdx(null);
+      setSelectedAnswer(null);
+      setFeedback(null);
+      showHint(STORY_HINT);
+    } else if (p.type === "gameover") {
+      setGameOverLaneId(p.lane.id);
+      setTargetIdx(null);
+      setSelectedAnswer(null);
+      setFeedback(null);
+    }
+  }, [storyPhase, pendingOutcome, goToNode, showHint]);
 
   const answer = useCallback(
-    (optionIdx) => {
+    async (optionIdx) => {
       if (!current || selectedAnswer !== null || feedback === "correct") return;
       const isCorrect = optionIdx === current.correct;
       const answerIdx = targetIdx ?? distance;
-      const laneId = selected.id;
+      const lane = selected;
       setSelectedAnswer(optionIdx);
+
       if (isCorrect) {
         setFeedback("correct");
         setScore((s) => s + 1);
         setFailedByLane((prev) => ({
           ...prev,
-          [laneId]: (prev[laneId] || []).filter((i) => i !== answerIdx),
+          [lane.id]: (prev[lane.id] || []).filter((i) => i !== answerIdx),
         }));
+        story.clearFails(lane, answerIdx);
+
+        if (story.mode) {
+          const scene = await story.resolve("correct", lane, { idx: answerIdx });
+          if (scene) {
+            setStoryScene(scene);
+            setPendingOutcome({ type: "correct", lane, idx: answerIdx });
+            setStoryPhase("outcome");
+            return;
+          }
+        }
         timerRef.current = setTimeout(() => {
           setModalOpen(false);
-          goToNode(selected, answerIdx);
+          goToNode(lane, answerIdx);
           setTargetIdx(null);
           setSelectedAnswer(null);
           setFeedback(null);
         }, 500);
       } else {
         setFeedback("wrong");
-        const next = (style === "libre" ? livesByLane[laneId] : livesGlobal) - 1;
+        const next = (style === "libre" ? livesByLane[lane.id] : livesGlobal) - 1;
         if (style === "libre") {
-          setLivesByLane((prev) => ({ ...prev, [laneId]: next }));
+          setLivesByLane((prev) => ({ ...prev, [lane.id]: next }));
         } else {
           setLivesGlobal(next);
         }
         setFailedByLane((prev) => {
-          const set = new Set(prev[laneId] || []);
+          const set = new Set(prev[lane.id] || []);
           set.add(answerIdx);
-          return { ...prev, [laneId]: [...set] };
+          return { ...prev, [lane.id]: [...set] };
         });
+        const failBefore = story.getFails(lane, answerIdx);
+        story.addFail(lane, answerIdx);
+
         if (next <= 0) {
-          setGameOverLaneId(laneId);
-        } else {
-          timerRef.current = setTimeout(() => {
-            setModalOpen(false);
-            setTargetIdx(null);
-            setSelectedAnswer(null);
-            setFeedback(null);
-            showHint("💔 Perdiste una vida · tocá la ✗ para reintentar");
-          }, 650);
+          if (story.mode) {
+            const scene = await story.resolve("gameOver", lane, { idx: answerIdx, variant: failBefore });
+            if (scene) {
+              setStoryScene(scene);
+              setPendingOutcome({ type: "gameover", lane, idx: answerIdx });
+              setStoryPhase("outcome");
+              return;
+            }
+          }
+          setGameOverLaneId(lane.id);
+        } else if (story.mode) {
+          const scene = await story.resolve("wrong", lane, { idx: answerIdx, variant: failBefore });
+          if (scene) {
+            setStoryScene(scene);
+            setPendingOutcome({ type: "wrong", lane, idx: answerIdx });
+            setStoryPhase("outcome");
+            return;
+          }
         }
+        timerRef.current = setTimeout(() => {
+          setModalOpen(false);
+          setTargetIdx(null);
+          setSelectedAnswer(null);
+          setFeedback(null);
+          showHint(STORY_HINT);
+        }, 650);
       }
     },
-    [current, selectedAnswer, feedback, style, livesGlobal, livesByLane, selected, distance, targetIdx, goToNode, showHint]
+    [current, selectedAnswer, feedback, style, livesGlobal, livesByLane, selected, distance, targetIdx, goToNode, showHint, story]
   );
 
   const retry = useCallback(() => {
     if (!selected) return;
-    const laneId = selected.id;
+    const lane = selected;
     if (style === "libre") {
-      setLivesByLane((prev) => ({ ...prev, [laneId]: maxLives }));
+      setLivesByLane((prev) => ({ ...prev, [lane.id]: maxLives }));
     } else {
       setLivesGlobal(maxLives);
     }
+    story.resetLane(lane);
     setRouteByLane((prev) => {
-      const old = prev[laneId] || [];
+      const old = prev[lane.id] || [];
       const next = [...old];
-      next[targetIdx ?? distance] = freshQuestion(selected.pool, old);
-      return { ...prev, [laneId]: next };
+      next[targetIdx ?? distance] = freshQuestion(lane.pool, old);
+      return { ...prev, [lane.id]: next };
     });
     setSelectedAnswer(null);
     setFeedback(null);
     setGameOverLaneId(null);
-  }, [selected, style, maxLives, distance, targetIdx]);
+    setStoryScene(null);
+    setPendingOutcome(null);
+    setStoryPhase("trivia");
+  }, [selected, style, maxLives, distance, targetIdx, story]);
 
   const resetRun = useCallback(() => {
     clearTimeout(timerRef.current);
@@ -179,7 +307,9 @@ export function useTrivia({ board, map }) {
     setModalOpen(false);
     setHint(null);
     setTargetIdx(null);
-  }, [resetRunProgress, maxLives, map]);
+    story.resetAll();
+    resetStoryFlow();
+  }, [resetRunProgress, maxLives, map, story, resetStoryFlow]);
 
   const resetAll = useCallback(() => {
     clearTimeout(timerRef.current);
@@ -196,7 +326,9 @@ export function useTrivia({ board, map }) {
     setModalOpen(false);
     setHint(null);
     setTargetIdx(null);
-  }, [resetAllProgress, maxLives, map]);
+    story.resetAll();
+    resetStoryFlow();
+  }, [resetAllProgress, maxLives, map, story, resetStoryFlow]);
 
   const handleLaneTap = useCallback(
     (lane) => {
@@ -253,5 +385,11 @@ export function useTrivia({ board, map }) {
     retry,
     resetRun,
     resetAll,
+    storyMode: story.mode,
+    toggleStoryMode: story.toggleMode,
+    storyPhase,
+    storyScene,
+    outcomeType: pendingOutcome?.type,
+    continueStory,
   };
 }

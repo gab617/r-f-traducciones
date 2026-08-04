@@ -50,6 +50,12 @@ export function AventuraBoard() {
     retry,
     resetRun,
     resetAll,
+    storyMode,
+    toggleStoryMode,
+    storyPhase,
+    storyScene,
+    outcomeType,
+    continueStory,
   } = useAventura();
 
   useEffect(() => {
@@ -108,7 +114,29 @@ export function AventuraBoard() {
           />
         </div>
 
-        <div className="absolute top-2 right-2 pointer-events-none">
+        <div className="absolute top-2 right-2 flex items-center gap-1.5">
+          <button
+            onClick={toggleStoryMode}
+            aria-label="Modo historia"
+            className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-black/50 backdrop-blur px-2 py-2 text-[11px] font-bold border transition-colors active:scale-95"
+            style={{
+              color: storyMode ? "#a7f3d0" : "rgba(255,255,255,.7)",
+              borderColor: storyMode ? "rgba(52,211,153,.45)" : "rgba(255,255,255,.1)",
+            }}
+          >
+            <span
+              className={`relative h-3.5 w-6 rounded-full transition-colors ${
+                storyMode ? "bg-emerald-400" : "bg-white/20"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-2.5 w-2.5 rounded-full bg-white shadow transition-transform ${
+                  storyMode ? "translate-x-2.5" : ""
+                }`}
+              />
+            </span>
+            📖 Historia
+          </button>
           <button
             onClick={() => setResetOpen(true)}
             className="pointer-events-auto rounded-xl bg-black/50 backdrop-blur px-3 py-2 text-xs font-bold text-white/85 border border-white/10 transition-colors hover:bg-white/10 active:scale-95"
@@ -138,6 +166,10 @@ export function AventuraBoard() {
             progress={distance}
             total={map.nNodes}
             canLeave={style === "libre"}
+            storyPhase={storyPhase}
+            storyScene={storyScene}
+            outcomeType={outcomeType}
+            onStoryContinue={continueStory}
             onAnswer={answer}
             onRetry={retry}
             onClose={closeModal}
