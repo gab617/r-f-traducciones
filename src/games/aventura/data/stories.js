@@ -151,116 +151,131 @@ export const STORIES = {
           frames: [
             {
               img: "/aventura/reino-ciudadela/mate/entrada/parada-0.png",
-              text: "Para cruzar el foso, el ingeniero del reino necesita que calculés la madera exacta del puente. ¡Las mates construyen el camino!",
+              text: "El camino hacia la Ciudadela comienza junto a un antiguo puente. Sus mecanismos solo responden a quienes saben resolver desafíos con ingenio.",
             },
           ],
         },
+
         3: {
           frames: [
             {
               img: "/aventura/reino-ciudadela/mate/entrada/parada-3.png",
-              text: "El acueducto se rompió y el agua inunda el sendero. Nada avanza sin números.",
+              text: "Más adelante descubrís una enorme maquinaria olvidada. Durante años permaneció inmóvil, esperando a alguien capaz de comprender su funcionamiento.",
             },
             {
               img: "/aventura/reino-ciudadela/mate/entrada/parada-3-f2.png",
               emoji: "⚙️",
-              text: "Contá los engranajes y armá la cuenta exacta para repararlo.",
+              text: "El mecanismo empieza a reaccionar. Solo falta demostrar tu habilidad para ponerlo nuevamente en marcha.",
             },
           ],
         },
+
         7: {
           frames: [
             {
               img: "/aventura/reino-ciudadela/mate/entrada/parada-7.png",
               emoji: "🏰",
-              text: "La puerta levadiza de la Ciudadela se maneja con números. El mecanismo responde a tu cálculo final.",
+              text: "La Ciudadela finalmente aparece ante vos es majestuosa a la vista esta entrada. Sus antiguas puertas solo se abren a quienes superan la última prueba del conocimiento.",
+            },
+            {
+              img: "/aventura/reino-ciudadela/mate/entrada/parada-7-f2.png",
+              emoji: "🏰",
+              text: "La ciudadela es un lugar imponente, un último paso.",
             },
           ],
         },
       },
+
       correct: {
         0: {
           frames: [
             {
               img: "/aventura/reino-ciudadela/mate/correcta/parada-0.png",
               emoji: "🌉",
-              text: "¡Cuenta exacta! El puente se arma sobre el foso. A seguir por la ruta del ingeniero.",
+              text: "El puente responde de inmediato y el camino queda despejado. Tu aventura continúa.",
             },
           ],
         },
+
         3: {
           frames: [
             {
               img: "/aventura/reino-ciudadela/mate/correcta/parada-3.png",
               emoji: "⚙️",
-              text: "¡Los engranajes vuelven a girar! El acueducto quedó reparado y el agua deja pasar.",
+              text: "La antigua maquinaria vuelve a la vida. El sendero hacia la Ciudadela queda libre una vez más.",
             },
           ],
         },
+
         7: {
           frames: [
             {
               img: "/aventura/reino-ciudadela/mate/correcta/parada-7.png",
               emoji: "🏰",
-              text: "¡El mecanismo de la puerta levadiza responde! Tus números abren la Ciudadela.",
+              text: "Las enormes puertas se abren lentamente. Has demostrado el conocimiento necesario para entrar en la Ciudadela.",
             },
           ],
         },
       },
+
       wrong: {
         0: [
           {
             frames: [
               {
                 img: "/aventura/reino-ciudadela/mate/incorrecta/parada-0.png",
-                emoji: "🪵",
-                text: "Los troncos no alcanzan... Se cayó un tramo del puente. Contá de nuevo y probá otra vez.",
+                emoji: "🌫️",
+                text: "El puente permanece inmóvil. Parece que el mecanismo todavía espera la respuesta correcta.",
               },
             ],
           },
         ],
+
         3: [
           {
             frames: [
               {
                 img: "/aventura/reino-ciudadela/mate/incorrecta/parada-3.png",
-                emoji: "🔧",
-                text: "Los engranajes no encajan. Revisá la cuenta de los tramos e intentá con otro número.",
+                emoji: "⚙️",
+                text: "La maquinaria intenta activarse, pero vuelve a detenerse. Todavía falta descubrir la solución.",
               },
             ],
           },
         ],
       },
+
       retry: {
         0: [
           {
             frames: [
               {
                 img: "/aventura/reino-ciudadela/mate/volver/parada-0.png",
-                emoji: "📐",
-                text: "Volviste al foso... El ingeniero te da una medida nueva. La cuenta es distinta, el puente es el mismo.",
+                emoji: "🧠",
+                text: "El puente vuelve a ofrecerte una nueva oportunidad. Cada desafío pone a prueba una forma distinta de razonar.",
               },
             ],
           },
         ],
+
         3: [
           {
             frames: [
               {
                 img: "/aventura/reino-ciudadela/mate/volver/parada-3.png",
-                emoji: "🛠️",
-                text: "El acueducto sigue roto, pero ahora el ingeniero te plantea el problema al revés. ¡Ojo con los engranajes!",
+                emoji: "🔄",
+                text: "La maquinaria reorganiza sus piezas. Tal vez esta vez descubras cómo hacerla funcionar.",
               },
             ],
           },
         ],
       },
+
       gameOver: {
         frames: [
           {
             img: "/aventura/reino-ciudadela/mate/gameover/fin.png",
-            emoji: "💥",
-            text: "El puente se desmorona... El ingeniero retira los planos por ahora. Volvé a intentarlo cuando quieras.",
+            emoji: "🌙",
+            text: "La Ciudadela seguirá esperando. Cuando decidas regresar, nuevos desafíos pondrán a prueba tu ingenio.",
           },
         ],
       },
@@ -270,116 +285,132 @@ export const STORIES = {
         0: {
           frames: [
             {
-              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-0.jpg",
-              text: "De noche, las estrellas trazan el camino secreto hacia la Ciudadela. Aprendé a leer el cielo para no perderte.",
+              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-0.png",
+              text: "Al caer la noche, el sendero desaparece entre la oscuridad. Solo la luz del firmamento revela el camino hacia la Ciudadela.",
             },
           ],
         },
+
         3: {
           frames: [
             {
-              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-3.jpg",
-              text: "Un cometa guardián cruza el horizonte y bloquea el sendero hacia las estrellas.",
+              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-3.png",
+              text: "En lo alto de una colina encontrás un antiguo observatorio. Hace siglos que espera a alguien capaz de interpretar los secretos del cielo.",
             },
             {
-              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-3-f2.jpg",
-              emoji: "🌠",
-              text: "Te pide que nombres los astros del cielo para dejarte pasar.",
+              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-3-f2.png",
+              emoji: "🔭",
+              text: "El enorme telescopio se activa. Solo falta demostrar cuánto conocés del universo.",
             },
           ],
         },
+
         7: {
           frames: [
             {
-              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-7.jpg",
-              text: "Sobre la Ciudadela, la luna llena ilumina el portón dorado. El cielo valida tu viaje.",
+              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-7.png",
+              emoji: "🌌",
+              text: "Desde la lejanía contemplás el cielo completo. El último desafío decidirá si el universo reconoce tu viaje.",
+            },
+            {
+              img: "/aventura/reino-ciudadela/cosmos/entrada/parada-7-f2.png",
+              emoji: "🌌",
+              text: "Último vistazo al cielo y sus maravillas, solo queda una puerta para llegar.",
             },
           ],
         },
       },
+
       correct: {
         0: {
           frames: [
             {
-              img: "/aventura/reino-ciudadela/cosmos/correcta/parada-0.jpg",
-              emoji: "🌌",
-              text: "¡Leíste bien el cielo! Las estrellas trazan tu sendero hacia la Ciudadela.",
+              img: "/aventura/reino-ciudadela/cosmos/correcta/parada-0.png",
+              emoji: "✨",
+              text: "El firmamento ilumina el sendero y la noche deja de ser un obstáculo.",
             },
           ],
         },
+
         3: {
           frames: [
             {
-              img: "/aventura/reino-ciudadela/cosmos/correcta/parada-3.jpg",
-              emoji: "☄️",
-              text: "¡Nombraste el astro correcto! El cometa guardián despeja el horizonte.",
+              img: "/aventura/reino-ciudadela/cosmos/correcta/parada-3.png",
+              emoji: "🔭",
+              text: "El observatorio despierta después de siglos. El cielo solo sabe dar respuestas infinitas.",
             },
           ],
         },
+
         7: {
           frames: [
             {
-              img: "/aventura/reino-ciudadela/cosmos/correcta/parada-7.jpg",
-              emoji: "🌕",
-              text: "La luna llena valida tu viaje y el portón dorado se enciende.",
+              img: "/aventura/reino-ciudadela/cosmos/correcta/parada-7.png",
+              emoji: "🌠",
+              text: "El cielo resplandece sobre la Ciudadela. Las puertas reconocen tu conocimiento y se abren.",
             },
           ],
         },
       },
+
       wrong: {
         0: [
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/cosmos/incorrecta/parada-0.jpg",
-                emoji: "🌫️",
-                text: "Ese no era el astro... Una nube tapa la ruta. Mirá de nuevo el cielo y probá otra vez.",
+                img: "/aventura/reino-ciudadela/cosmos/incorrecta/parada-0.png",
+                emoji: "☁️",
+                text: "Las nubes vuelven a cubrir el cielo y el sendero desaparece entre las sombras.",
               },
             ],
           },
         ],
+
         3: [
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/cosmos/incorrecta/parada-3.jpg",
-                emoji: "🌠",
-                text: "El cometa niega con su estela. Esa no era la respuesta. Volvé a observar el horizonte.",
+                img: "/aventura/reino-ciudadela/cosmos/incorrecta/parada-3.png",
+                emoji: "🌒",
+                text: "El observatorio permanece en silencio. Sus antiguos secretos todavía esperan la respuesta correcta.",
               },
             ],
           },
         ],
       },
+
       retry: {
         0: [
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/cosmos/volver/parada-0.jpg",
-                emoji: "🔭",
-                text: "Volviste al campamento... El cielo mostró otra constelación. Esta vez la pregunta es distinta.",
+                img: "/aventura/reino-ciudadela/cosmos/volver/parada-0.png",
+                emoji: "✨",
+                text: "Las estrellas vuelven a aparecer entre las nubes. Tal vez esta vez encuentres el camino.",
               },
             ],
           },
         ],
+
         3: [
           {
             frames: [
               {
-                img: "/aventura/reino-ciudadela/cosmos/volver/parada-3.jpg",
-                emoji: "🌠",
-                text: "El cometa te da otra oportunidad con un astro nuevo. ¡El objetivo es el mismo: avanzar!",
+                img: "/aventura/reino-ciudadela/cosmos/volver/parada-3.png",
+                emoji: "🔭",
+                text: "El observatorio ajusta nuevamente sus antiguos lentes. Una nueva oportunidad te espera.",
               },
             ],
           },
         ],
       },
+
       gameOver: {
         frames: [
           {
-            img: "/aventura/reino-ciudadela/cosmos/gameover/fin.jpg",
+            img: "/aventura/reino-ciudadela/cosmos/gameover/fin.png",
             emoji: "🌑",
-            text: "El cielo se oscurece... El camino de Cosmos se pierde entre las nubes. Podés reintentarlo desde el inicio.",
+            text: "La noche vuelve a cubrir el reino. Cuando regreses, el firmamento volverá a guiar tu aventura.",
           },
         ],
       },
