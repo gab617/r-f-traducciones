@@ -510,4 +510,468 @@ export const STORIES = {
       },
     },
   },
+  archipielago: {
+    ingles: {
+      paradas: {
+        0: {
+          frames: [
+            {
+              img: "/aventura/archipielago/ingles/entrada/parada-0.png",
+              text: "En el muelle, un viejo capitán te entrega un mapa náutico lleno de señales raras... ¡están en inglés! Para soltar amarras, primero tenés que descifrarlas.",
+            },
+          ],
+        },
+        3: {
+          frames: [
+            {
+              img: "/aventura/archipielago/ingles/entrada/parada-3.png",
+              text: "A lo lejos, entre la niebla, aparece la Isla Verde. Un gran cartel con palabras en inglés vigila la entrada a la caleta.",
+            },
+            {
+              img: "/aventura/archipielago/ingles/entrada/parada-3-f2.png",
+              emoji: "🪧",
+              text: "De cerca, el cartel está cubierto de señales y palabras sueltas. Descifrar su mensaje desbloqueará el paso.",
+            },
+          ],
+        },
+        7: {
+          frames: [
+            {
+              img: "/aventura/archipielago/ingles/entrada/parada-7.png",
+              text: "El galeón se recorta contra el horizonte. Un faro gigante guía a las naves con destellos que escriben palabras en el agua.",
+            },
+            {
+              img: "/aventura/archipielago/ingles/entrada/parada-7-f2.png",
+              emoji: "🧭",
+              text: "Ya en cubierta, el timón del galeón solo responde a órdenes en inglés. Tu última palabra decidirá si zarpás.",
+            },
+          ],
+        },
+      },
+      correct: {
+        0: {
+          frames: [
+            {
+              img: "/aventura/archipielago/ingles/correcta/parada-0.png",
+              emoji: "✅",
+              text: "¡Exacto! El capitán asiente, el mapa se aclara y soltás amarras rumbo a la Isla Verde.",
+            },
+          ],
+        },
+        3: {
+          frames: [
+            {
+              img: "/aventura/archipielago/ingles/correcta/parada-3.png",
+              emoji: "🪧",
+              text: "¡Descifraste el cartel! La caleta se abre y seguís la ruta entre las olas.",
+            },
+          ],
+        },
+        7: {
+          frames: [
+            {
+              img: "/aventura/archipielago/ingles/correcta/parada-7.png",
+              emoji: "⚓",
+              text: "¡El timón obedece! El galeón reconoce tus palabras y te recibe a bordo.",
+            },
+          ],
+        },
+      },
+      wrong: {
+        0: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/ingles/incorrecta/parada-0.png",
+                emoji: "🤔",
+                text: "No era esa palabra... El capitán frunce el ceño. La ola te mece con paciencia, esperando que pruebes de nuevo.",
+              },
+            ],
+          },
+        ],
+        3: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-3.png",
+                emoji: "🪧",
+                text: "El cartel sigue hermético. Las señales todavía no cierran, intentá otra vez.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-7.png",
+                emoji: "🧭",
+                text: "El timón no responde a esa orden. El galeón espera la palabra correcta del idioma del mar.",
+              },
+            ],
+          },
+        ],
+      },
+      retry: {
+        0: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-0.png",
+                emoji: "🗺️",
+                text: "Volviste al muelle con el mapa bajo el brazo. El capitán te espera con señales nuevas.",
+              },
+            ],
+          },
+        ],
+        3: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-3.png",
+                text: "Las olas te traen de vuelta a la Isla Verde. El cartel sigue ahí, impasible.",
+              },
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-3-f2.png",
+                emoji: "🪧",
+                text: "Esta vez las palabras son distintas. Observá bien las señales: la respuesta está entre ellas.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-7.png",
+                text: "El galeón te espera anclado. El faro vuelve a parpadear sobre las olas.",
+              },
+              {
+                img: "/aventura/archipielago/ingles/entrada/parada-7-f2.png",
+                emoji: "🧭",
+                text: "Otra orden, otro intento. El idioma del mar sigue esperando por vos.",
+              },
+            ],
+          },
+        ],
+      },
+      gameOver: {
+        frames: [
+          {
+            img: "/aventura/archipielago/ingles/entrada/parada-0.png",
+            emoji: "🌊",
+            text: "La marea se lleva tu mapa y el camino de Inglés se cierra por ahora. Podés volver a intentarlo desde el muelle.",
+          },
+        ],
+      },
+    },
+    mate: {
+      paradas: {
+        0: {
+          frames: [
+            {
+              img: "/aventura/archipielago/mate/entrada/parada-0.png",
+              text: "La brújula del bote está rota y las corrientes se cruzan en el muelle. Antes de zarpar tenés que calcular el rumbo correcto.",
+            },
+          ],
+        },
+        3: {
+          frames: [
+            {
+              img: "/aventura/archipielago/mate/entrada/parada-3.png",
+              text: "La Isla Arena emerge entre las olas. Un faro blanco y rojo se alza en su costa.",
+            },
+            {
+              img: "/aventura/archipielago/mate/entrada/parada-3-f2.png",
+              emoji: "⚙️",
+              text: "De cerca, el faro esconde una maquinaria de poleas y engranajes. Solo avanza cuando la cuenta es exacta.",
+            },
+          ],
+        },
+        7: {
+          frames: [
+            {
+              img: "/aventura/archipielago/mate/entrada/parada-7.png",
+              text: "El galeón aparece cargado de tesoros. Una sombra de oro brilla en su bodega.",
+            },
+            {
+              img: "/aventura/archipielago/mate/entrada/parada-7-f2.png",
+              emoji: "🔐",
+              text: "En la bodega, el cofre del tesoro está sellado con un candado numérico. Solo el número correcto abrirá la cerradura.",
+            },
+          ],
+        },
+      },
+      correct: {
+        0: {
+          frames: [
+            {
+              img: "/aventura/archipielago/mate/correcta/parada-0.png",
+              emoji: "🧭",
+              text: "¡Buen cálculo! La aguja apunta al rumbo correcto y el bote se desliza entre las olas.",
+            },
+          ],
+        },
+        3: {
+          frames: [
+            {
+              img: "/aventura/archipielago/mate/correcta/parada-3.png",
+              emoji: "🗼",
+              text: "¡La maquinaria del faro se activa! La luz barre la costa y te muestra el camino.",
+            },
+          ],
+        },
+        7: {
+          frames: [
+            {
+              img: "/aventura/archipielago/mate/correcta/parada-7.png",
+              emoji: "💰",
+              text: "¡Click! El candado numérico cede y el tesoro se abre. La ruta terminó en el galeón.",
+            },
+          ],
+        },
+      },
+      wrong: {
+        0: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-0.png",
+                emoji: "🧭",
+                text: "La aguja no se mueve. Ese rumbo no cierra, probá con otro cálculo.",
+              },
+            ],
+          },
+        ],
+        3: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-3.png",
+                emoji: "⚙️",
+                text: "Los engranajes se atascan. La cuenta todavía no es exacta, intentá de nuevo.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/mate/incorrecta/parada-7.png",
+                emoji: "🔐",
+                text: "El candado no cede. Ese número no es la llave, probá otra vez.",
+              },
+            ],
+          },
+        ],
+      },
+      retry: {
+        0: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-0.png",
+                emoji: "🧮",
+                text: "Volviste al bote con la brújula en la mano. La corriente espera un nuevo rumbo.",
+              },
+            ],
+          },
+        ],
+        3: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-3.png",
+                text: "La Isla Arena te recibe de nuevo. El faro sigue mudo sobre la costa.",
+              },
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-3-f2.png",
+                emoji: "⚙️",
+                text: "La maquinaria reorganiza sus engranajes. La solución cambió, pero sigue a tu alcance.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-7.png",
+                text: "De nuevo frente al cofre del galeón. El candado sigue sellando el tesoro.",
+              },
+              {
+                img: "/aventura/archipielago/mate/entrada/parada-7-f2.png",
+                emoji: "🔐",
+                text: "El candado gira a medias y muestra un número nuevo. Está más cerca de lo que creés.",
+              },
+            ],
+          },
+        ],
+      },
+      gameOver: {
+        frames: [
+          {
+            img: "/aventura/archipielago/mate/entrada/parada-0.png",
+            emoji: "🌙",
+            text: "La marea baja y la Isla Arena queda en silencio. Cuando regreses, nuevas cuentas te esperarán.",
+          },
+        ],
+      },
+    },
+    cosmos: {
+      paradas: {
+        0: {
+          frames: [
+            {
+              img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+              text: "Al caer la noche, la costa desaparece en el muelle. Solo las estrellas dibujan el rumbo hacia la Isla Coral.",
+            },
+          ],
+        },
+        3: {
+          frames: [
+            {
+              img: "/aventura/archipielago/cosmos/entrada/parada-3.png",
+              text: "En el horizonte, la Isla Coral se ilumina con un destello violeta. Un viejo observatorio corona la colina.",
+            },
+            {
+              img: "/aventura/archipielago/cosmos/entrada/parada-3-f2.png",
+              emoji: "🔭",
+              text: "El telescopio del observatorio apunta al cielo. Identificar el astro correcto reactivará la luz del faro.",
+            },
+          ],
+        },
+        7: {
+          frames: [
+            {
+              img: "/aventura/archipielago/cosmos/entrada/parada-7.png",
+              text: "El galeón navega bajo un cielo despejado. La Estrella Polar brilla sobre el mástil.",
+            },
+            {
+              img: "/aventura/archipielago/cosmos/entrada/parada-7-f2.png",
+              emoji: "✨",
+              text: "Con el sextante en mano, el último desafío del cielo decidirá tu llegada a bordo.",
+            },
+          ],
+        },
+      },
+      correct: {
+        0: {
+          frames: [
+            {
+              img: "/aventura/archipielago/cosmos/correcta/parada-0.png",
+              emoji: "🌟",
+              text: "El firmamento ilumina el rumbo y la noche deja de ser un obstáculo.",
+            },
+          ],
+        },
+        3: {
+          frames: [
+            {
+              img: "/aventura/archipielago/cosmos/correcta/parada-3.png",
+              emoji: "🔭",
+              text: "El observatorio despierta y el cielo vuelve a guiar tu viaje.",
+            },
+          ],
+        },
+        7: {
+          frames: [
+            {
+              img: "/aventura/archipielago/cosmos/correcta/parada-7.png",
+              emoji: "⭐",
+              text: "La Estrella Polar confirma tu rumbo. El galeón te recibe entre las estrellas.",
+            },
+          ],
+        },
+      },
+      wrong: {
+        0: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+                emoji: "☁️",
+                text: "Las nubes tapan el cielo y el rumbo se pierde entre las sombras.",
+              },
+            ],
+          },
+        ],
+        3: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-3.png",
+                emoji: "🌒",
+                text: "El telescopio sigue en silencio. El astro correcto todavía no aparece.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-7.png",
+                emoji: "🌌",
+                text: "El sextante no reconoce esa estrella. El cielo espera la respuesta verdadera.",
+              },
+            ],
+          },
+        ],
+      },
+      retry: {
+        0: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+                emoji: "✨",
+                text: "Las nubes se apartan y las estrellas vuelven a aparecer. Probá marcar el rumbo otra vez.",
+              },
+            ],
+          },
+        ],
+        3: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-3.png",
+                text: "La Isla Coral vuelve a brillar a lo lejos. El observatorio espera.",
+              },
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-3-f2.png",
+                emoji: "🔭",
+                text: "El telescopio se reajusta y apunta a un astro nuevo. La respuesta está en el cielo.",
+              },
+            ],
+          },
+        ],
+        7: [
+          {
+            frames: [
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-7.png",
+                text: "El galeón sigue anclado bajo las estrellas.",
+              },
+              {
+                img: "/aventura/archipielago/cosmos/entrada/parada-7-f2.png",
+                emoji: "✨",
+                text: "La Estrella Polar cambió de lugar en el cielo. Mirá con atención y volverá a brillar.",
+              },
+            ],
+          },
+        ],
+      },
+      gameOver: {
+        frames: [
+          {
+            img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+            emoji: "🌑",
+            text: "La noche cubre el mar y el camino de Cosmos se apaga. Cuando regreses, el firmamento volverá a guiarte.",
+          },
+        ],
+      },
+    },
+  },
 };

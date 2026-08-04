@@ -114,7 +114,7 @@ export function useTrivia({ board, map }) {
         setRouteByLane((prev) => {
           const old = prev[l.id] || buildRoute(l.pool, nNodes);
           const next = [...old];
-          next[idx] = freshQuestion(l.pool, old);
+          next[idx] = freshQuestion(l.pool, old, old[idx]?.type);
           return { ...prev, [l.id]: next };
         });
       } else {
@@ -282,7 +282,7 @@ export function useTrivia({ board, map }) {
     setRouteByLane((prev) => {
       const old = prev[lane.id] || [];
       const next = [...old];
-      next[targetIdx ?? distance] = freshQuestion(lane.pool, old);
+      next[targetIdx ?? distance] = freshQuestion(lane.pool, old, old[targetIdx ?? distance]?.type);
       return { ...prev, [lane.id]: next };
     });
     setSelectedAnswer(null);
