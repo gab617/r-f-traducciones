@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useAventura } from "./hooks/useAventura.js";
-import { useMapCamera } from "./hooks/useMapCamera.js";
 import { Celebration } from "../../components/Celebration";
 import BoardSVG from "./components/BoardSVG.jsx";
 import StatusCard from "./components/StatusCard.jsx";
@@ -17,16 +16,6 @@ const GRID = `linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px), lin
 export function AventuraBoard() {
   const [resetOpen, setResetOpen] = useState(false);
   const [mapView, setMapView] = useState(false);
-  const {
-    containerRef,
-    worldRef,
-    gestureHandlers,
-    onContainerClickCapture,
-    zoomIn,
-    zoomOut,
-    fit,
-  } = useMapCamera();
-
   const {
     lanes,
     map,
@@ -72,10 +61,6 @@ export function AventuraBoard() {
     if (!finished) setMapView(false);
   }, [finished]);
 
-  useEffect(() => {
-    fit();
-  }, [style, fit]);
-
   if (style === null) {
     return <GameSetup maps={maps} currentMapId={map.id} onStart={startAdventure} />;
   }
@@ -86,10 +71,7 @@ export function AventuraBoard() {
   return (
     <div className="w-full mx-auto sm:max-w-xl sm:px-2 px-0 pt-1 pb-1.5 flex flex-col h-[calc(100dvh-6rem)] min-h-[440px]">
       <div
-        ref={containerRef}
-        {...gestureHandlers}
-        onClickCapture={onContainerClickCapture}
-        className="relative flex-1 min-h-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50 select-none touch-none"
+        className="relative flex-1 min-h-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50"
         style={{
           background: `${map.theme.bgGlow}, ${GRID}, ${GRID}, ${map.theme.bg}`,
           backgroundSize: "auto, auto, 5% 5%, 5% 5%, auto",
@@ -106,7 +88,6 @@ export function AventuraBoard() {
             jumps={jumps}
             blockedIds={blockedIds}
             failedByLane={failedByLane}
-            worldRef={worldRef}
             tokenRef={tokenRef}
             ghostRefs={ghostRefs}
             tokenFill={tokenFill}
@@ -117,30 +98,6 @@ export function AventuraBoard() {
         </div>
 
         <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 60px rgba(0,0,0,0.55)" }} />
-
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1">
-          <button
-            onClick={zoomIn}
-            aria-label="Acercar"
-            className="grid h-8 w-8 place-items-center rounded-xl bg-black/60 backdrop-blur border border-white/15 text-sm text-white/90 transition-colors hover:bg-white/15 active:scale-95"
-          >
-            ➕
-          </button>
-          <button
-            onClick={zoomOut}
-            aria-label="Alejar"
-            className="grid h-8 w-8 place-items-center rounded-xl bg-black/60 backdrop-blur border border-white/15 text-sm text-white/90 transition-colors hover:bg-white/15 active:scale-95"
-          >
-            ➖
-          </button>
-          <button
-            onClick={fit}
-            aria-label="Ver mapa completo"
-            className="grid h-8 w-8 place-items-center rounded-xl bg-black/60 backdrop-blur border border-white/15 text-sm text-white/90 transition-colors hover:bg-white/15 active:scale-95"
-          >
-            ⛶
-          </button>
-        </div>
 
         <div className="absolute inset-x-2 top-2 flex items-start justify-between gap-2 pointer-events-none">
           <div className="min-w-0">

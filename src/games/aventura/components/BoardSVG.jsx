@@ -223,7 +223,6 @@ function BoardSVG({
   jumps,
   blockedIds,
   failedByLane,
-  worldRef,
 
   tokenRef,
   ghostRefs,
@@ -274,10 +273,6 @@ function BoardSVG({
         </linearGradient>
       </defs>
 
-      {/* El mundo completo cuelga de este grupo: la cámara (pan/zoom) lo mueve
-          con un transform, con viewBox fijo. El navegador compone el movimiento
-          sin redibujar el SVG por frame. */}
-      <g ref={worldRef} style={{ willChange: "transform" }}>
       <WorldDecor theme={theme} start={start} end={end} frontierY={frontierY} />
 
       {/* 1) caminos táctiles: capa inferior, solo capturan el tap de camino */}
@@ -362,7 +357,6 @@ ${start.y})`}
         <text y="1.3" textAnchor="middle" fontSize="2.5">
           {tokenEmoji}
         </text>
-      </g>
       </g>
     </svg>
   );
