@@ -10,7 +10,7 @@
 //   retry:    { paradaIndex: scene | [..] } → volviste tras fallar
 //   lateral:  { fromPool: scene | [..] }    → entraste desde otro camino (reservado)
 //   gameOver: scene | [..]                  → sin vidas en este camino
-//   ending:   scene                         → meta de este camino (reservado)
+//   ending:   scene                         → meta de este camino (última parada)
 // Y a nivel mundo: intro (al empezar, reservado).
 //
 // Una scene es { frames: [{ img?, emoji?, text }] }. Con frames.length > 1 el
@@ -19,6 +19,8 @@
 // Convención de imágenes:
 //   /aventura/{mundo}/{categoria}/{caso}/parada-{N}.{ext}
 //   caso: entrada | correcta | incorrecta | volver | gameover
+//   El ending reutiliza el arte de correcta/parada-{N} de la última parada
+//   (no existe carpeta final/ todavía).
 //   En escenas con varios frames: el primero usa parada-{N}.{ext} y los
 //   siguientes parada-{N}-f{k}.{ext} (k = 2, 3, ...). CADA frame tiene su img.
 // Dejá el archivo en public/ bajo esa ruta y asigná la URL acá. Si el archivo
@@ -168,6 +170,15 @@ export const STORIES = {
             img: "/aventura/reino-ciudadela/ingles/entrada/parada-0.png",
             emoji: "🌧️",
             text: "Tantos intentos apagaron la antorcha del camino... El sendero de Inglés se cierra por ahora. Podés volver a intentarlo desde el campamento.",
+          },
+        ],
+      },
+      ending: {
+        frames: [
+          {
+            img: "/aventura/reino-ciudadela/ingles/correcta/parada-7.png",
+            emoji: "🏰",
+            text: "El portón dorado se abre de par en par. Las palabras que descifraste en el camino se encienden sobre la muralla y el guardián te entrega las llaves de la Ciudadela: el idioma ya no tiene secretos para vos.",
           },
         ],
       },
@@ -340,6 +351,15 @@ export const STORIES = {
           },
         ],
       },
+      ending: {
+        frames: [
+          {
+            img: "/aventura/reino-ciudadela/mate/correcta/parada-7.png",
+            emoji: "🏰",
+            text: "El puente levadizo baja con un giro exacto. En la sala del trono, los mecanismos se ordenan ante tu ingenio: cada cálculo que resolviste fue la clave del reino. La Ciudadela te proclama guardiana de la lógica.",
+          },
+        ],
+      },
     },
     cosmos: {
       paradas: {
@@ -508,6 +528,15 @@ export const STORIES = {
           },
         ],
       },
+      ending: {
+        frames: [
+          {
+            img: "/aventura/reino-ciudadela/cosmos/correcta/parada-7.png",
+            emoji: "🏰",
+            text: "La cúpula del observatorio se enciende al alzarte. Cada constelación que descifraste se alinea en el cielo y apunta al corazón de la Ciudadela: tu mirada le dio luz al reino.",
+          },
+        ],
+      },
     },
   },
   archipielago: {
@@ -661,6 +690,15 @@ export const STORIES = {
             img: "/aventura/archipielago/ingles/entrada/parada-0.png",
             emoji: "🌊",
             text: "La marea se lleva tu mapa y el camino de Inglés se cierra por ahora. Podés volver a intentarlo desde el muelle.",
+          },
+        ],
+      },
+      ending: {
+        frames: [
+          {
+            img: "/aventura/archipielago/ingles/correcta/parada-7.png",
+            emoji: "⚓",
+            text: "El timón del galeón gira con tu última palabra y las velas se hinchan de golpe. Mientras el barco se aleja del horizonte, una placa de bronce brilla en la proa: está grabado el nombre del idioma que dominaste.",
           },
         ],
       },
@@ -818,6 +856,15 @@ export const STORIES = {
           },
         ],
       },
+      ending: {
+        frames: [
+          {
+            img: "/aventura/archipielago/mate/correcta/parada-7.png",
+            emoji: "⚓",
+            text: "El tesoro de la Isla del Coral solo responde a cuentas exactas. Cuando la última cifra cierra, la arena se aparta y el cofre emerge con un chasquido: lo calculaste al centímetro. El mar te reconoce como maestra de los números.",
+          },
+        ],
+      },
     },
     cosmos: {
       paradas: {
@@ -969,6 +1016,15 @@ export const STORIES = {
             img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
             emoji: "🌑",
             text: "La noche cubre el mar y el camino de Cosmos se apaga. Cuando regreses, el firmamento volverá a guiarte.",
+          },
+        ],
+      },
+      ending: {
+        frames: [
+          {
+            img: "/aventura/archipielago/cosmos/correcta/parada-7.png",
+            emoji: "⚓",
+            text: "El faro celeste alinea sus destellos con las estrellas del viaje. El galeón levanta anclas hacia la noche abierta, siguiendo la ruta de constelaciones que vos mismo trazaste. El cielo guardará ese camino para siempre.",
           },
         ],
       },

@@ -1,7 +1,5 @@
 /* eslint-disable react/prop-types */
 
-import { VB_W, VB_H } from "../data/laneMath.js";
-
 import { LaneTouch, LaneVisual, LaneNodes } from "./Lane.jsx";
 import Base from "./Base.jsx";
 
@@ -224,6 +222,7 @@ function BoardSVG({
   jumps,
   blockedIds,
   failedByLane,
+  viewBox,
 
   tokenRef,
   ghostRefs,
@@ -244,7 +243,7 @@ function BoardSVG({
 
   return (
     <svg
-      viewBox={`0 0 ${VB_W} ${VB_H}`}
+      viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
       preserveAspectRatio="xMidYMax meet"
       className="
  absolute

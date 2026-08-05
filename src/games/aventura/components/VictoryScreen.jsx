@@ -50,20 +50,26 @@ function VictoryScreen({ open, style, score, lives, trail, lanes, nNodes, onView
           ))}
         </div>
 
-        <div className="mt-4 flex gap-1">
-          {Array.from({ length: nNodes }, (_, i) => {
-            const l = lanes.find((x) => x.id === trail[i]);
-            return (
-              <span
-                key={i}
-                className="h-2 flex-1 rounded-full"
-                style={{
-                  background: l ? l.color : "rgba(255,255,255,0.10)",
-                  boxShadow: l ? `0 0 6px ${l.color}88` : "none",
-                }}
-              />
-            );
-          })}
+        <div className="mt-4">
+          <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/50">
+            Recorrido
+          </p>
+          <div className="flex gap-1">
+            {Array.from({ length: nNodes }, (_, i) => {
+              const l = lanes.find((x) => x.id === trail[i]);
+              return (
+                <span
+                  key={i}
+                  className="h-2.5 flex-1 rounded-full aventura-node-fill"
+                  style={{
+                    background: l ? l.color : "rgba(255,255,255,0.10)",
+                    boxShadow: l ? `0 0 8px ${l.color}aa` : "none",
+                    animationDelay: `${i * 130}ms`,
+                  }}
+                />
+              );
+            })}
+          </div>
         </div>
 
         <div className="mt-4 rounded-full bg-white/5 border border-white/10 px-3 py-1.5 text-[11px] font-bold text-white/70">

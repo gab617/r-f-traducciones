@@ -169,7 +169,7 @@ export function useTrivia({ board, map }) {
     setPendingOutcome(null);
     if (!p) return;
 
-    if (p.type === "correct") {
+    if (p.type === "correct" || p.type === "ending") {
       setModalOpen(false);
       goToNode(p.lane, p.idx);
       setTargetIdx(null);
@@ -206,11 +206,12 @@ export function useTrivia({ board, map }) {
         }));
         story.clearFails(lane, answerIdx);
 
-        if (story.mode) {
-          const scene = await story.resolve("correct", lane, { idx: answerIdx });
+        if (story.mode || answerIdx === nNodes - 1) {
+          const isLast = answerIdx === nNodes - 1;
+          const scene = await story.resolve(isLast ? "ending" : "correct", lane, { idx: answerIdx });
           if (scene) {
             setStoryScene(scene);
-            setPendingOutcome({ type: "correct", lane, idx: answerIdx });
+            setPendingOutcome({ type: isLast ? "ending" : "correct", lane, idx: answerIdx });
             setStoryPhase("outcome");
             return;
           }
@@ -267,7 +268,7 @@ export function useTrivia({ board, map }) {
         }, 650);
       }
     },
-    [current, selectedAnswer, feedback, style, livesGlobal, livesByLane, selected, distance, targetIdx, goToNode, showHint, story]
+    [current, selectedAnswer, feedback, style, livesGlobal, livesByLane, selected, distance, targetIdx, goToNode, showHint, story, nNodes]
   );
 
   const retry = useCallback(() => {

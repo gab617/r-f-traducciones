@@ -1,4 +1,5 @@
 /* eslint-disable react/prop-types */
+import { createPortal } from "react-dom";
 import Lives from "./Lives.jsx";
 import Options from "./Options.jsx";
 import StoryView from "./StoryView.jsx";
@@ -27,32 +28,33 @@ function Scenario({
 
   const showStory = storyPhase === "story" || storyPhase === "outcome";
   const phaseLabel = storyPhase === "story" ? "Historia" : storyPhase === "outcome" ? "Desenlace" : "Escenario";
-  const tone = outcomeType === "correct" ? "success" : outcomeType ? "danger" : "lane";
+  const tone = outcomeType === "correct" || outcomeType === "ending" ? "success" : outcomeType ? "danger" : "lane";
   const actionLabel =
     storyPhase !== "outcome"
       ? "Continuar ▶"
-      : outcomeType === "correct"
+      : outcomeType === "correct" || outcomeType === "ending"
       ? "¡Adelante! ▶"
       : outcomeType === "wrong"
       ? "Entendido"
       : "Continuar";
 
-  return (
+  return createPortal(
     <div
-      className="absolute inset-0 z-20 overflow-y-auto bg-black/70 backdrop-blur-sm"
+      className="fixed inset-0 z-50 overflow-y-auto bg-black/70 backdrop-blur-sm aventura-fade-in"
       onClick={() => {
         if (!showStory) onClose();
       }}
     >
       <div
-        className="min-h-full flex items-center justify-center p-4"
+        className="min-h-full flex p-2 sm:p-4"
         onClick={(e) => e.stopPropagation()}
       >
-        <div
-          className={`w-full max-w-sm rounded-2xl border border-white/10 bg-[#141b3d] p-4 shadow-2xl shadow-black/60 ${
-            feedback === "wrong" ? "aventura-shake border-rose-500/40" : ""
-          }`}
-        >
+        <div className="m-auto w-full max-w-lg aventura-modal-in sm:max-w-md">
+          <div
+            className={`w-full rounded-2xl border border-white/10 bg-[#141b3d] p-4 shadow-2xl shadow-black/60 ${
+              feedback === "wrong" ? "aventura-shake border-rose-500/40" : ""
+            } ${feedback === "correct" ? "aventura-correct-flash" : ""}`}
+          >
           <div className="flex items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-1.5 text-xs">
               <span className="text-sm leading-none">{lane.emoji}</span>
@@ -72,7 +74,7 @@ function Scenario({
           </div>
 
           {gameOver ? (
-            <div className="text-center py-6">
+            <div key="gameover" className="aventura-content-in text-center py-6">
               <div className="text-4xl mb-2">💔</div>
               <p className="font-bold text-white">¡Te quedaste sin vidas!</p>
               <p className="text-xs text-white/60 mt-1 mb-4">
@@ -98,7 +100,7 @@ function Scenario({
               </div>
             </div>
           ) : showStory ? (
-            <>
+            <div key="story" className="aventura-content-in">
               <div className="mb-3 flex items-baseline justify-between">
                 <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
                   Parada {progress}/{total}
@@ -114,9 +116,9 @@ function Scenario({
                 actionLabel={actionLabel}
                 onContinue={onStoryContinue}
               />
-            </>
+            </div>
           ) : (
-            <>
+            <div key="trivia" className="aventura-content-in">
               <div className="mb-3 flex items-baseline justify-between">
                 <span className="text-[10px] uppercase tracking-wider text-white/50 font-bold">
                   Parada {progress}/{total}
@@ -133,7 +135,7 @@ function Scenario({
                     src={current.img}
                     alt={current.q}
                     loading="lazy"
-                    className="h-40 w-full object-cover"
+                    className="h-48 sm:h-40 w-full object-cover"
                   />
                 </div>
               ) : null}
@@ -158,11 +160,13 @@ function Scenario({
               >
                 Cerrar
               </button>
-            </>
+            </div>
           )}
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

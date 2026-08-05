@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAventura } from "./hooks/useAventura.js";
+import { useMapCamera } from "./hooks/useMapCamera.js";
 import { Celebration } from "../../components/Celebration";
 import BoardSVG from "./components/BoardSVG.jsx";
 import StatusCard from "./components/StatusCard.jsx";
@@ -16,6 +17,15 @@ const GRID = `linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px), lin
 export function AventuraBoard() {
   const [resetOpen, setResetOpen] = useState(false);
   const [mapView, setMapView] = useState(false);
+  const {
+    containerRef,
+    view: cameraView,
+    gestureHandlers,
+    onContainerClickCapture,
+    zoomIn,
+    zoomOut,
+    fit,
+  } = useMapCamera();
 
   const {
     lanes,
@@ -62,6 +72,10 @@ export function AventuraBoard() {
     if (!finished) setMapView(false);
   }, [finished]);
 
+  useEffect(() => {
+    fit();
+  }, [style, fit]);
+
   if (style === null) {
     return <GameSetup maps={maps} currentMapId={map.id} onStart={startAdventure} />;
   }
@@ -70,9 +84,12 @@ export function AventuraBoard() {
   const tokenEmoji = selected ? selected.emoji : "🧭";
 
   return (
-    <div className="max-w-md mx-auto px-3 pt-2 pb-2 flex flex-col h-[calc(100dvh-6rem)] min-h-[440px]">
+    <div className="w-full mx-auto sm:max-w-xl sm:px-2 px-0 pt-1 pb-1.5 flex flex-col h-[calc(100dvh-6rem)] min-h-[440px]">
       <div
-        className="relative flex-1 min-h-0 overflow-hidden rounded-3xl border border-white/10 shadow-2xl shadow-black/50 select-none touch-manipulation"
+        ref={containerRef}
+        {...gestureHandlers}
+        onClickCapture={onContainerClickCapture}
+        className="relative flex-1 min-h-0 overflow-hidden rounded-2xl border border-white/10 shadow-2xl shadow-black/50 select-none touch-none"
         style={{
           background: `${map.theme.bgGlow}, ${GRID}, ${GRID}, ${map.theme.bg}`,
           backgroundSize: "auto, auto, 5% 5%, 5% 5%, auto",
@@ -89,6 +106,7 @@ export function AventuraBoard() {
             jumps={jumps}
             blockedIds={blockedIds}
             failedByLane={failedByLane}
+            viewBox={cameraView}
             tokenRef={tokenRef}
             ghostRefs={ghostRefs}
             tokenFill={tokenFill}
@@ -98,51 +116,74 @@ export function AventuraBoard() {
           />
         </div>
 
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ boxShadow: "inset 0 0 60px rgba(0,0,0,0.55)" }}
-        />
+        <div className="pointer-events-none absolute inset-0" style={{ boxShadow: "inset 0 0 60px rgba(0,0,0,0.55)" }} />
 
-        <div className="absolute top-2 left-2 pointer-events-none">
-          <StatusCard
-            selected={selected}
-            progress={distance}
-            total={map.nNodes}
-            finished={finished}
-            lives={lives}
-            maxLives={map.maxLives}
-          />
+        <div className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1">
+          <button
+            onClick={zoomIn}
+            aria-label="Acercar"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-black/60 backdrop-blur border border-white/15 text-sm text-white/90 transition-colors hover:bg-white/15 active:scale-95"
+          >
+            ➕
+          </button>
+          <button
+            onClick={zoomOut}
+            aria-label="Alejar"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-black/60 backdrop-blur border border-white/15 text-sm text-white/90 transition-colors hover:bg-white/15 active:scale-95"
+          >
+            ➖
+          </button>
+          <button
+            onClick={fit}
+            aria-label="Ver mapa completo"
+            className="grid h-8 w-8 place-items-center rounded-xl bg-black/60 backdrop-blur border border-white/15 text-sm text-white/90 transition-colors hover:bg-white/15 active:scale-95"
+          >
+            ⛶
+          </button>
         </div>
 
-        <div className="absolute top-2 right-2 flex items-center gap-1.5">
-          <button
-            onClick={toggleStoryMode}
-            aria-label="Modo historia"
-            className="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-black/50 backdrop-blur px-2 py-2 text-[11px] font-bold border transition-colors active:scale-95"
-            style={{
-              color: storyMode ? "#a7f3d0" : "rgba(255,255,255,.7)",
-              borderColor: storyMode ? "rgba(52,211,153,.45)" : "rgba(255,255,255,.1)",
-            }}
-          >
-            <span
-              className={`relative h-3.5 w-6 rounded-full transition-colors ${
-                storyMode ? "bg-emerald-400" : "bg-white/20"
-              }`}
+        <div className="absolute inset-x-2 top-2 flex items-start justify-between gap-2 pointer-events-none">
+          <div className="min-w-0">
+            <StatusCard
+              selected={selected}
+              progress={distance}
+              total={map.nNodes}
+              finished={finished}
+              lives={lives}
+              maxLives={map.maxLives}
+            />
+          </div>
+
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+            <button
+              onClick={toggleStoryMode}
+              aria-label="Modo historia"
+              className="flex items-center gap-1.5 rounded-xl bg-black/50 backdrop-blur px-2 py-2 text-sm border transition-colors active:scale-95"
+              style={{
+                borderColor: storyMode ? "rgba(52,211,153,.45)" : "rgba(255,255,255,.1)",
+              }}
             >
               <span
-                className={`absolute top-0.5 left-0.5 h-2.5 w-2.5 rounded-full bg-white shadow transition-transform ${
-                  storyMode ? "translate-x-2.5" : ""
+                className={`relative h-3.5 w-6 rounded-full transition-colors ${
+                  storyMode ? "bg-emerald-400" : "bg-white/20"
                 }`}
-              />
-            </span>
-            📖 Historia
-          </button>
-          <button
-            onClick={() => setResetOpen(true)}
-            className="pointer-events-auto rounded-xl bg-black/50 backdrop-blur px-3 py-2 text-xs font-bold text-white/85 border border-white/10 transition-colors hover:bg-white/10 active:scale-95"
-          >
-            ↺ Reiniciar
-          </button>
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 h-2.5 w-2.5 rounded-full bg-white shadow transition-transform ${
+                    storyMode ? "translate-x-2.5" : ""
+                  }`}
+                />
+              </span>
+              <span className={storyMode ? "" : "opacity-60"}>📖</span>
+            </button>
+            <button
+              onClick={() => setResetOpen(true)}
+              aria-label="Reiniciar"
+              className="rounded-xl bg-black/50 backdrop-blur px-2.5 py-2 text-sm text-white/85 border border-white/10 transition-colors hover:bg-white/10 active:scale-95"
+            >
+              ↺
+            </button>
+          </div>
         </div>
 
         {hint && (
@@ -224,7 +265,7 @@ export function AventuraBoard() {
         <Celebration active={celebrating} type="complete" />
       </div>
 
-      <div className="shrink-0 mt-2 flex flex-col items-center gap-2">
+      <div className="shrink-0 mt-1.5 flex flex-col items-center gap-1.5">
         <LaneReference lanes={lanes} selectedId={selectedId} />
 
         <div className="flex justify-center">

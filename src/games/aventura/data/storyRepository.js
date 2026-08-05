@@ -29,7 +29,7 @@ export const storyRepository = {
     const world = await storyRepository.source.getWorld(mapId);
     if (!world) return null;
 
-    if (event === "intro" || event === "ending") {
+    if (event === "intro") {
       return world[event] ?? null;
     }
 
@@ -37,6 +37,7 @@ export const storyRepository = {
     if (!entry) return null;
     const bucket = entry[event];
     if (!bucket) return null;
+    if (event === "ending") return bucket;
 
     if (event === "gameOver") {
       return Array.isArray(bucket) ? pick(bucket, ctx.variant) : bucket;

@@ -212,3 +212,77 @@
     transform: translateX(4px);
   }
 }
+
+.aventura-fade-in {
+  animation: aventura-fade-in 0.22s ease-out;
+}
+
+@keyframes aventura-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.aventura-modal-in {
+  animation: aventura-modal-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes aventura-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aventura-content-in {
+  animation: aventura-content-in 0.24s ease-out;
+}
+
+@keyframes aventura-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aventura-correct-flash {
+  animation: aventura-correct-flash 0.45s ease-out;
+}
+
+@keyframes aventura-correct-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+  35% {
+    box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.3), 0 0 26px rgba(52, 211, 153, 0.4);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+  }
+}
+
+.aventura-node-fill {
+  animation: aventura-node-fill 0.4s ease-out both;
+}
+
+@keyframes aventura-node-fill {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.3);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}

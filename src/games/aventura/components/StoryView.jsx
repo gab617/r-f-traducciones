@@ -29,21 +29,25 @@ function StoryView({ scene, lane, tone = "lane", actionLabel = "Continuar ▶", 
 
   return (
     <div>
-      {showImg ? (
-        <div className="mb-3 -mx-4 overflow-hidden bg-black/40">
-          <img
-            src={frame.img}
-            alt="escena"
-            loading="lazy"
-            onError={() => setImgFailed(true)}
-            className="h-52 w-full object-cover"
-          />
-        </div>
-      ) : (
-        <div className="mb-3 grid h-52 place-items-center rounded-xl border border-white/10 bg-black/40">
-          <span className="text-6xl drop-shadow-lg">{frame.emoji || "📜"}</span>
-        </div>
-      )}
+      <div key={frameIdx} className="aventura-content-in">
+        {showImg ? (
+          <div className="mb-3 -mx-4 overflow-hidden bg-black/40">
+            <img
+              src={frame.img}
+              alt="escena"
+              loading="lazy"
+              onError={() => setImgFailed(true)}
+              className="h-64 sm:h-56 w-full object-cover"
+            />
+          </div>
+        ) : (
+          <div className="mb-3 grid h-64 sm:h-56 place-items-center rounded-xl border border-white/10 bg-black/40">
+            <span className="text-6xl drop-shadow-lg">{frame.emoji || "📜"}</span>
+          </div>
+        )}
+
+        <p className="mb-4 text-sm text-white/85 leading-relaxed">{frame.text}</p>
+      </div>
 
       {frames.length > 1 && (
         <div className="mb-2 flex justify-center gap-1.5">
@@ -57,8 +61,6 @@ function StoryView({ scene, lane, tone = "lane", actionLabel = "Continuar ▶", 
           ))}
         </div>
       )}
-
-      <p className="mb-4 text-sm text-white/85 leading-relaxed">{frame.text}</p>
 
       <button
         onClick={last ? onContinue : next}
