@@ -223,6 +223,7 @@ function BoardSVG({
   blockedIds,
   failedByLane,
   viewBox,
+  svgRef,
 
   tokenRef,
   ghostRefs,
@@ -243,7 +244,8 @@ function BoardSVG({
 
   return (
     <svg
-      viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.w} ${viewBox.h}`}
+      ref={svgRef}
+      viewBox={viewBox}
       preserveAspectRatio="xMidYMax meet"
       className="
  absolute

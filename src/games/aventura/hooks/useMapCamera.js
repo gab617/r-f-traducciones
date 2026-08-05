@@ -25,11 +25,14 @@ function capture(el, pointerId) {
   }
 }
 
+// Performance: la cámara es IMPERATIVA. Los gestos escriben el viewBox
+// directo sobre el <svg> (sin setState por frame), así React no vuelve a
+// renderizar AventuraBoard + BoardSVG en cada movimiento.
 export function useMapCamera() {
   const containerRef = useRef(null);
+  const svgRef = useRef(null);
   const [mounted, setMounted] = useState(false);
   const viewRef = useRef({ ...WORLD });
-  const [view, setView] = useState({ ...WORLD });
 
   const pointersRef = useRef(new Map());
   const gestureRef = useRef(null);
@@ -41,19 +44,22 @@ export function useMapCamera() {
     setMounted(Boolean(node));
   }, []);
 
-  const commit = useCallback((next) => {
+  const applyView = useCallback((next) => {
     viewRef.current = next;
-    setView(next);
+    const svg = svgRef.current;
+    if (svg) {
+      svg.setAttribute(
+        "viewBox",
+        `${next.x} ${next.y} ${next.w} ${next.h}`
+      );
+    }
   }, []);
 
-  const fit = useCallback(() => commit({ ...WORLD }), [commit]);
+  const fit = useCallback(() => applyView({ ...WORLD }), [applyView]);
 
-  // Conversión pantalla <-> mundo teniendo en cuenta el letterboxing del SVG
+  // Layout del área renderizada teniendo en cuenta el letterboxing del SVG
   // (preserveAspectRatio xMidYMax meet: contenido alineado abajo y centrado X).
-  const layoutOf = useCallback(() => {
-    const el = containerRef.current;
-    const rect = el.getBoundingClientRect();
-    const v = viewRef.current;
+  const layoutFor = useCallback((rect, v) => {
     const scale = Math.min(rect.width / v.w, rect.height / v.h);
     if (!(scale > 0)) {
       return { rect, scale: 1, offX: 0, offY: 0 };
@@ -68,33 +74,38 @@ export function useMapCamera() {
     };
   }, []);
 
+  const layoutOf = useCallback(() => {
+    const el = containerRef.current;
+    const rect = el.getBoundingClientRect();
+    return layoutFor(rect, viewRef.current);
+  }, [layoutFor]);
+
   const screenToUser = useCallback(
-    (cx, cy) => {
-      const { rect, scale, offX, offY } = layoutOf();
-      const v = viewRef.current;
-      return {
-        x: v.x + (cx - rect.left - offX) / scale,
-        y: v.y + (cy - rect.top - offY) / scale,
-      };
-    },
-    [layoutOf]
+    (l, cx, cy) => ({
+      x: viewRef.current.x + (cx - l.rect.left - l.offX) / l.scale,
+      y: viewRef.current.y + (cy - l.rect.top - l.offY) / l.scale,
+    }),
+    []
   );
 
+  // Zoom manteniendo el punto bajo el cursor/dedos. `layout` opcional evita
+  // un getBoundingClientRect extra cuando el llamador ya lo calculó.
   const zoomAt = useCallback(
-    (sx, sy, factor) => {
-      const u = screenToUser(sx, sy);
-      const { rect } = layoutOf();
+    (sx, sy, factor, layout) => {
+      const l = layout || layoutOf();
       const v = viewRef.current;
+      const ux = v.x + (sx - l.rect.left - l.offX) / l.scale;
+      const uy = v.y + (sy - l.rect.top - l.offY) / l.scale;
       const nw = Math.max(WORLD.w / MAX_SCALE, v.w / factor);
       const nh = nw * (WORLD.h / WORLD.w);
-      const nscale = Math.min(rect.width / nw, rect.height / nh);
-      const noffX = (rect.width - nw * nscale) / 2;
-      const noffY = rect.height - nh * nscale;
-      const nx = u.x - (sx - rect.left - noffX) / nscale;
-      const ny = u.y - (sy - rect.top - noffY) / nscale;
-      commit(clampView({ x: nx, y: ny, w: nw, h: nh }));
+      const nscale = Math.min(l.rect.width / nw, l.rect.height / nh);
+      const noffX = (l.rect.width - nw * nscale) / 2;
+      const noffY = l.rect.height - nh * nscale;
+      const nx = ux - (sx - l.rect.left - noffX) / nscale;
+      const ny = uy - (sy - l.rect.top - noffY) / nscale;
+      applyView(clampView({ x: nx, y: ny, w: nw, h: nh }));
     },
-    [screenToUser, layoutOf, commit]
+    [layoutOf, applyView]
   );
 
   const onPointerDown = useCallback((e) => {
@@ -138,38 +149,43 @@ export function useMapCamera() {
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         const last = pinchRef.current;
+        const l0 = layoutOf();
         if (last && last.dist > 0 && last.midWorld) {
-          zoomAt(mid.x, mid.y, dist / last.dist);
-          const l = layoutOf();
+          zoomAt(mid.x, mid.y, dist / last.dist, l0);
+          // Pan con la misma geometría: el rect del container no cambió.
           const v = viewRef.current;
-          const nx = last.midWorld.x - (mid.x - l.rect.left - l.offX) / l.scale;
-          const ny = last.midWorld.y - (mid.y - l.rect.top - l.offY) / l.scale;
-          commit(clampView({ ...v, x: nx, y: ny }));
+          const l1 = layoutFor(l0.rect, v);
+          const nx = last.midWorld.x - (mid.x - l1.rect.left - l1.offX) / l1.scale;
+          const ny = last.midWorld.y - (mid.y - l1.rect.top - l1.offY) / l1.scale;
+          applyView(clampView({ ...v, x: nx, y: ny }));
         }
-        pinchRef.current = { dist, mid, midWorld: screenToUser(mid.x, mid.y) };
+        pinchRef.current = { dist, mid, midWorld: screenToUser(l0, mid.x, mid.y) };
         return;
       }
 
       if (n === 1) {
         if (g?.mode === "pan") {
-          const l = layoutOf();
+          // Durante el pan la vista solo cambia x/y (el zoom no cambia),
+          // así que la escala px->mundo es constante: sin reflow por frame.
           const v = viewRef.current;
-          const dx = (e.clientX - g.lastX) / l.scale;
-          const dy = (e.clientY - g.lastY) / l.scale;
+          const dx = (e.clientX - g.lastX) / g.panScale;
+          const dy = (e.clientY - g.lastY) / g.panScale;
           g.lastX = e.clientX;
           g.lastY = e.clientY;
-          commit(clampView({ ...v, x: v.x - dx, y: v.y - dy }));
+          applyView(clampView({ ...v, x: v.x - dx, y: v.y - dy }));
         } else if (g && !g.mode) {
           if (Math.hypot(e.clientX - g.startX, e.clientY - g.startY) > PAN_THRESHOLD) {
             g.mode = "pan";
             capture(e.currentTarget, e.pointerId);
             g.lastX = e.clientX;
             g.lastY = e.clientY;
+            g.panScale =
+              containerRef.current.getBoundingClientRect().width / viewRef.current.w;
           }
         }
       }
     },
-    [screenToUser, zoomAt, layoutOf, commit]
+    [layoutOf, layoutFor, zoomAt, applyView, screenToUser]
   );
 
   const releasePointer = useCallback((e) => {
@@ -234,7 +250,8 @@ export function useMapCamera() {
 
   return {
     containerRef: setContainer,
-    view,
+    svgRef,
+    initialViewBox: `${WORLD.x} ${WORLD.y} ${WORLD.w} ${WORLD.h}`,
     gestureHandlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
     onContainerClickCapture,
     zoomIn,
