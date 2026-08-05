@@ -30,7 +30,7 @@ function capture(el, pointerId) {
 // renderizar AventuraBoard + BoardSVG en cada movimiento.
 export function useMapCamera() {
   const containerRef = useRef(null);
-  const svgRef = useRef(null);
+  const worldRef = useRef(null);
   const [mounted, setMounted] = useState(false);
   const viewRef = useRef({ ...WORLD });
 
@@ -44,14 +44,17 @@ export function useMapCamera() {
     setMounted(Boolean(node));
   }, []);
 
+  // Performance: la cámara se aplica como `transform` de un <g> que envuelve
+  // todo el mapa, con el viewBox del <svg> FIJO. Así el pan/zoom lo compone la
+  // GPU (no se re-dibuja el árbol SVG por frame, como pasaba con viewBox
+  // dinámico). Con `will-change` el navegador promueve el grupo a su propia
+  // capa y el pan es compositor puro.
   const applyView = useCallback((next) => {
     viewRef.current = next;
-    const svg = svgRef.current;
-    if (svg) {
-      svg.setAttribute(
-        "viewBox",
-        `${next.x} ${next.y} ${next.w} ${next.h}`
-      );
+    const w = worldRef.current;
+    if (w) {
+      const s = VB_W / next.w;
+      w.setAttribute("transform", `scale(${s}) translate(${-next.x} ${-next.y})`);
     }
   }, []);
 
@@ -59,18 +62,17 @@ export function useMapCamera() {
 
   // Layout del área renderizada teniendo en cuenta el letterboxing del SVG
   // (preserveAspectRatio xMidYMax meet: contenido alineado abajo y centrado X).
+  // `scale` = píxeles por unidad de mundo (incluye el zoom de la cámara).
   const layoutFor = useCallback((rect, v) => {
-    const scale = Math.min(rect.width / v.w, rect.height / v.h);
-    if (!(scale > 0)) {
+    const scaleVB = Math.min(rect.width / VB_W, rect.height / VB_H);
+    if (!(scaleVB > 0)) {
       return { rect, scale: 1, offX: 0, offY: 0 };
     }
-    const renderW = v.w * scale;
-    const renderH = v.h * scale;
     return {
       rect,
-      scale,
-      offX: (rect.width - renderW) / 2,
-      offY: rect.height - renderH,
+      scale: (VB_W / v.w) * scaleVB,
+      offX: (rect.width - VB_W * scaleVB) / 2,
+      offY: rect.height - VB_H * scaleVB,
     };
   }, []);
 
@@ -179,8 +181,7 @@ export function useMapCamera() {
             capture(e.currentTarget, e.pointerId);
             g.lastX = e.clientX;
             g.lastY = e.clientY;
-            g.panScale =
-              containerRef.current.getBoundingClientRect().width / viewRef.current.w;
+            g.panScale = layoutOf().scale;
           }
         }
       }
@@ -250,8 +251,7 @@ export function useMapCamera() {
 
   return {
     containerRef: setContainer,
-    svgRef,
-    initialViewBox: `${WORLD.x} ${WORLD.y} ${WORLD.w} ${WORLD.h}`,
+    worldRef,
     gestureHandlers: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel },
     onContainerClickCapture,
     zoomIn,

@@ -2,6 +2,7 @@
 
 import { LaneTouch, LaneVisual, LaneNodes } from "./Lane.jsx";
 import Base from "./Base.jsx";
+import { VB_W, VB_H } from "../data/laneMath.js";
 
 function JumpBridge({ from, to, row }) {
   const p1 = from.nodes[row - 1];
@@ -222,8 +223,7 @@ function BoardSVG({
   jumps,
   blockedIds,
   failedByLane,
-  viewBox,
-  svgRef,
+  worldRef,
 
   tokenRef,
   ghostRefs,
@@ -244,8 +244,7 @@ function BoardSVG({
 
   return (
     <svg
-      ref={svgRef}
-      viewBox={viewBox}
+      viewBox={`0 0 ${VB_W} ${VB_H}`}
       preserveAspectRatio="xMidYMax meet"
       className="
  absolute
@@ -275,6 +274,10 @@ function BoardSVG({
         </linearGradient>
       </defs>
 
+      {/* El mundo completo cuelga de este grupo: la cámara (pan/zoom) lo mueve
+          con un transform, con viewBox fijo. El navegador compone el movimiento
+          sin redibujar el SVG por frame. */}
+      <g ref={worldRef} style={{ willChange: "transform" }}>
       <WorldDecor theme={theme} start={start} end={end} frontierY={frontierY} />
 
       {/* 1) caminos táctiles: capa inferior, solo capturan el tap de camino */}
@@ -359,6 +362,7 @@ ${start.y})`}
         <text y="1.3" textAnchor="middle" fontSize="2.5">
           {tokenEmoji}
         </text>
+      </g>
       </g>
     </svg>
   );

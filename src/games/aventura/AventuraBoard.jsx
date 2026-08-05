@@ -19,8 +19,7 @@ export function AventuraBoard() {
   const [mapView, setMapView] = useState(false);
   const {
     containerRef,
-    svgRef,
-    initialViewBox,
+    worldRef,
     gestureHandlers,
     onContainerClickCapture,
     zoomIn,
@@ -107,8 +106,7 @@ export function AventuraBoard() {
             jumps={jumps}
             blockedIds={blockedIds}
             failedByLane={failedByLane}
-            viewBox={initialViewBox}
-            svgRef={svgRef}
+            worldRef={worldRef}
             tokenRef={tokenRef}
             ghostRefs={ghostRefs}
             tokenFill={tokenFill}
