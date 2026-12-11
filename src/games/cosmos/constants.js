@@ -1,8 +1,8 @@
 import { PLANETS } from "./data/planets.js";
 import { SUN_DATA } from "./data/sun.js";
 
-export const CX = 14;
-export const CY = 48;
+export const CX = 50;
+export const CY = 50;
 
 export const ALL_BODIES = [SUN_DATA, ...PLANETS];
 export const BODY_NAMES = ALL_BODIES.map((b) => b.name);
@@ -12,12 +12,9 @@ export function getDepthScale(y) {
   return 0.55 + norm * 0.9;
 }
 
-export function initAngles(planets, orbits) {
-  return planets.map((p, i) => {
-    const dx = (p.pos.left - CX) / (orbits[i].width / 2);
-    const dy = (p.pos.top - CY) / (orbits[i].height / 2);
-    return Math.atan2(dy, dx);
-  });
+export function initAngles(planets) {
+  const initialAngles = [-2.7, -0.75, 2.4, -1.2, 0.65, 2.95, -0.3, 1.9, -0.7];
+  return planets.map((_, i) => initialAngles[i] ?? (i * Math.PI) / 4);
 }
 
 export function computeOrbitSpeeds(planets) {

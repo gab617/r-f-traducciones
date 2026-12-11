@@ -354,7 +354,7 @@ export function Home() {
         <>
           <div className="text-center mb-8">
             <h1 className="text-3xl py-2 sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-pink-400 to-yellow-400 break-words">
-              🧠 Rengav Studio
+              🧠 rengav Studio
             </h1>
             <p className="mt-2 text-sm text-gray-400 max-w-md mx-auto">
                Aprendé palabras en inglés con imágenes, categorizado y

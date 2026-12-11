@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { PLANET_IMAGES } from "../data/images.js";
 import { Row } from "./Row.jsx";
 
@@ -114,22 +115,61 @@ function DataList({ selected, accent }) {
 export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, onNavigate, modalScrollRef }) {
   const accent = themeAccent || FALLBACK_ACCENT;
 
+  useEffect(() => {
+    const scrollY = window.scrollY;
+    const { body, documentElement } = document;
+    const previousStyles = {
+      bodyPosition: body.style.position,
+      bodyTop: body.style.top,
+      bodyLeft: body.style.left,
+      bodyRight: body.style.right,
+      bodyWidth: body.style.width,
+      bodyOverflow: body.style.overflow,
+      rootOverflow: documentElement.style.overflow,
+    };
+
+    documentElement.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+
+    return () => {
+      body.style.position = previousStyles.bodyPosition;
+      body.style.top = previousStyles.bodyTop;
+      body.style.left = previousStyles.bodyLeft;
+      body.style.right = previousStyles.bodyRight;
+      body.style.width = previousStyles.bodyWidth;
+      body.style.overflow = previousStyles.bodyOverflow;
+      documentElement.style.overflow = previousStyles.rootOverflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, []);
+
   if (isMobile) {
     return (
-      <div className="fixed inset-0 z-50 flex items-end" onClick={onClose}>
+      <div
+        data-cosmos-modal
+        className="fixed inset-0 z-[70] flex items-end overscroll-none bg-black/55 backdrop-blur-[2px]"
+        onClick={onClose}
+        onPointerDown={(event) => event.stopPropagation()}
+        onWheel={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onTouchMove={(event) => event.stopPropagation()}
+        onTouchEnd={(event) => event.stopPropagation()}
+      >
         <div
-          className={`w-full h-[80vh] flex flex-col bg-gradient-to-b ${accent.bg} backdrop-blur-xl ${accent.border} border-t rounded-t-3xl
+          className={`flex h-[80vh] max-h-[calc(100dvh-0.5rem)] w-full flex-col rounded-t-3xl border-t bg-gradient-to-b ${accent.bg} pb-[env(safe-area-inset-bottom)] backdrop-blur-xl ${accent.border}
             shadow-[0_-8px_40px_rgba(0,0,0,0.7)] animate-[slideUp_0.3s_ease-out]`}
           onClick={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onTouchMove={(e) => e.stopPropagation()}
-          onTouchEnd={(e) => e.stopPropagation()}
         >
           <div className="shrink-0 pt-3 pb-2 px-5">
             <div className={`w-10 h-1 rounded-full mx-auto ${accent.handle}`} />
           </div>
           <div className={`shrink-0 flex items-center justify-between px-5 pb-3 ${accent.headerBg} border-b ${accent.border}`}>
-            <button onClick={() => onNavigate(-1)} className={`${accent.text} opacity-40 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>‹</button>
+            <button aria-label="Astro anterior" onClick={() => onNavigate(-1)} className={`${accent.text} opacity-60 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>‹</button>
             <h3 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
               {selected.name}
               {selected.name === "Plutón" && (
@@ -137,11 +177,15 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
               )}
             </h3>
             <div className="flex items-center gap-2">
-              <button onClick={() => onNavigate(1)} className={`${accent.text} opacity-40 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>›</button>
-              <button onClick={onClose} className={`w-8 h-8 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}>✕</button>
+              <button aria-label="Siguiente astro" onClick={() => onNavigate(1)} className={`${accent.text} opacity-60 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>›</button>
+              <button aria-label="Cerrar ficha" onClick={onClose} className={`w-9 h-9 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}>✕</button>
             </div>
           </div>
-          <div ref={modalScrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pt-4 pb-20">
+          <div
+            ref={modalScrollRef}
+            className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain px-5 pb-8 pt-4"
+            style={{ WebkitOverflowScrolling: "touch" }}
+          >
             <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden mb-4 shadow-[0_0_30px_rgba(0,0,0,0.4)]" style={{
               WebkitMaskImage: "radial-gradient(ellipse 90% 85% at 50% 50%, black 60%, transparent 100%)",
               maskImage: "radial-gradient(ellipse 90% 85% at 50% 50%, black 60%, transparent 100%)",
@@ -170,7 +214,16 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
+    <div
+      data-cosmos-modal
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-[2px]"
+      onClick={onClose}
+      onPointerDown={(event) => event.stopPropagation()}
+      onWheel={(event) => event.stopPropagation()}
+      onTouchStart={(event) => event.stopPropagation()}
+      onTouchMove={(event) => event.stopPropagation()}
+      onTouchEnd={(event) => event.stopPropagation()}
+    >
       <button onClick={(e) => { e.stopPropagation(); onNavigate(-1); }}
         className={`absolute left-[max(0.5rem,calc(50vw-385px))] top-1/2 -translate-y-1/2 z-10
           w-12 h-12 flex items-center justify-center rounded-full bg-white/10 backdrop-blur-md ${accent.border} border

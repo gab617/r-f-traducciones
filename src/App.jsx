@@ -26,17 +26,7 @@ function TopBarContent() {
   const isAventura = location.pathname.startsWith("/play/aventura");
 
   if (isCosmos) {
-    return (
-      <div className="flex sm:gap-3 items-center mx-auto justify-between w-[100%]">
-        <h1 className="text-white mt-2 ml-2 sm:ml-0">
-          Hola!{" "}
-          <span className="font-bold text-yellow-400">
-            {user.user ? user.user : "guest"}
-          </span>
-        </h1>
-        <div className="text-white text-end mr-2">🚀 Cosmos</div>
-      </div>
-    );
+    return null;
   }
 
   if (isAventura) {

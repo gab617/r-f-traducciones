@@ -17,7 +17,6 @@ export const PLANETS = [
     shadow: "shadow-gray-400/60",
     size: "w-3.5 h-3.5",
     fact: "Es el planeta más pequeño y el más cercano al Sol. Un día en Mercurio dura 59 días terrestres.",
-    pos: { top: 43, left: 24 },
   },
   {
     name: "Venus",
@@ -37,7 +36,6 @@ export const PLANETS = [
     shadow: "shadow-yellow-300/60",
     size: "w-4 h-4",
     fact: "Es el planeta más caliente (~460°C) por su efecto invernadero descontrolado. Gira al revés que los demás.",
-    pos: { top: 36, left: 34 },
   },
   {
     name: "Tierra",
@@ -57,7 +55,6 @@ export const PLANETS = [
     shadow: "shadow-blue-500/60",
     size: "w-4 h-4",
     fact: "El único planeta conocido con vida. El 71% de su superficie está cubierta de agua líquida.",
-    pos: { top: 42, left: 44 },
   },
   {
     name: "Marte",
@@ -78,7 +75,6 @@ export const PLANETS = [
     shadow: "shadow-red-500/60",
     size: "w-3.5 h-3.5",
     fact: "Tiene el volcán más grande del sistema solar: Olympus Mons, con 21 km de altura.",
-    pos: { top: 54, left: 54 },
   },
   {
     name: "Júpiter",
@@ -99,7 +95,6 @@ export const PLANETS = [
     shadow: "shadow-amber-400/60",
     size: "w-10 h-10",
     fact: "Es el planeta más grande. La Gran Mancha Roja es una tormenta más grande que la Tierra que dura siglos.",
-    pos: { top: 32, left: 66 },
   },
   {
     name: "Saturno",
@@ -120,7 +115,6 @@ export const PLANETS = [
     shadow: "shadow-yellow-600/60",
     size: "w-[1.2em] h-[1.2em]",
     fact: "Sus anillos están hechos de hielo y roca. Flotaría en agua porque es menos denso que ella.",
-    pos: { top: 56, left: 76 },
   },
   {
     name: "Urano",
@@ -141,7 +135,6 @@ export const PLANETS = [
     shadow: "shadow-cyan-300/60",
     size: "w-[1em] h-[1em]",
     fact: "Gira de costado, con una inclinación de 98°. Un día dura solo 17 horas.",
-    pos: { top: 28, left: 86 },
   },
   {
     name: "Neptuno",
@@ -162,7 +155,6 @@ export const PLANETS = [
     shadow: "shadow-blue-700/60",
     size: "w-4 h-4",
     fact: "Tiene los vientos más violentos del sistema solar: hasta 2.100 km/h. Fue predicho matemáticamente antes de ser visto.",
-    pos: { top: 60, left: 94 },
   },
   {
     name: "Plutón",
@@ -183,6 +175,5 @@ export const PLANETS = [
     shadow: "shadow-stone-400/60",
     size: "w-3 h-3",
     fact: "Fue el noveno planeta hasta 2006, cuando la UAI lo reclasificó como planeta enano. Su superficie tiene un corazón de hielo (Tombaugh Regio).",
-    pos: { top: 54, left: 104 },
   },
 ];
