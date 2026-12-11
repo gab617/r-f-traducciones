@@ -46,7 +46,7 @@ export function MathOptions({ options, correctAnswer, selectedAnswer, onSelect, 
         const isCorrect = showFeedback && opt === correctAnswer;
         const isWrongPick = showFeedback && opt === selectedAnswer && opt !== correctAnswer;
 
-        let cls = "py-2 text-lg font-bold rounded-lg border transition-all duration-150 ";
+        let cls = "min-h-11 py-2 text-lg font-bold rounded-lg border transition-all duration-150 ";
 
         if (isCorrect) {
           cls += `bg-green-500 border-green-400 text-white shadow-lg shadow-green-500/40 ${correctGlow}`;
@@ -60,12 +60,14 @@ export function MathOptions({ options, correctAnswer, selectedAnswer, onSelect, 
           cls += " bg-white/10 border-white/20 text-white hover:bg-white/20 active:scale-95";
         }
 
-        return (
-          <button
-            key={`${opt}-${i}`}
-            onClick={() => onSelect(opt)}
-            disabled={disabled}
-            className={cls}
+          return (
+            <button
+              type="button"
+              key={`${opt}-${i}`}
+              onClick={() => onSelect(opt)}
+              disabled={disabled}
+              aria-pressed={selectedAnswer === opt}
+              className={cls}
           >
             {opt}
           </button>

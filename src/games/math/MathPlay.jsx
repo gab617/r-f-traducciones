@@ -83,6 +83,7 @@ export function MathPlay({
   const [timerRunning, setTimerRunning] = useState(true);
   const [problemId, setProblemId] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
+  const [showLearningTools, setShowLearningTools] = useState(false);
   const historyRef = useRef([]);
   const feedbackTimeoutRef = useRef(null);
 
@@ -303,6 +304,38 @@ export function MathPlay({
   }, [input, problem, handleSubmit]);
 
   useEffect(() => {
+    if (inputMode !== "numpad" || !timerRunning) return undefined;
+
+    const handleKeyboardInput = (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (target?.isContentEditable || target?.matches("input, textarea, select")) return;
+
+      const insideNumpad = Boolean(target?.closest("[data-math-numpad]"));
+      const insideModeControl = Boolean(target?.closest("[data-math-mode-control]"));
+      if (event.key === "Enter" && insideNumpad) return;
+      if (event.key === "Enter" && target?.closest("button, a") && !insideNumpad && !insideModeControl) return;
+
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        setInput((current) => {
+          if (current.length >= 5) return current;
+          return current === "0" ? event.key : current + event.key;
+        });
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        setInput((current) => current.slice(0, -1));
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        handleNumPadSubmit();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyboardInput);
+    return () => window.removeEventListener("keydown", handleKeyboardInput);
+  }, [inputMode, timerRunning, handleNumPadSubmit]);
+
+  useEffect(() => {
     if (inputMode === "options" && problem) {
       setOptions(generateOptions(problem.answer));
     }
@@ -354,11 +387,11 @@ export function MathPlay({
   if (!problem) return null;
 
   const containerStyle = mode === "campaign"
-    ? `border ${stageStyle.border} rounded-3xl px-4 pt-6 pb-8 ${stageStyle.shadow} ${stageStyleIdx >= 3 ? "shadow-lg" : ""}`
-    : "px-4 pt-6 pb-8";
+    ? `border ${stageStyle.border} rounded-3xl px-3 sm:px-4 pt-3 sm:pt-4 ${stageStyle.shadow} ${stageStyleIdx >= 3 ? "shadow-lg" : ""}`
+    : "px-3 sm:px-4 pt-3 sm:pt-4";
 
   return (
-    <div className={`flex flex-col items-center gap-6 max-w-md mx-auto ${containerStyle}`}>
+    <div data-math-play className={`mx-auto flex w-full max-w-md flex-col items-center gap-2.5 pb-24 sm:gap-4 ${containerStyle}`}>
       <div className="w-full flex items-center justify-between">
         <button
           onClick={onBack}
@@ -376,22 +409,26 @@ export function MathPlay({
         </span>
       </div>
 
-      <div className="w-full flex items-center justify-center gap-2">
+      <div data-math-mode-control role="group" aria-label="Modo de respuesta" className="flex w-full items-center justify-center gap-1 rounded-xl bg-white/[0.04] p-1">
         <button
+          type="button"
+          aria-pressed={inputMode === "numpad"}
           onClick={() => setInputMode("numpad")}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+          className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
             inputMode === "numpad"
-              ? "bg-white/20 text-white shadow-md"
+              ? "bg-white/15 text-white shadow-md ring-1 ring-white/15"
               : "bg-white/5 text-gray-400 hover:text-white"
           }`}
         >
           ⌨️ Teclado
         </button>
         <button
+          type="button"
+          aria-pressed={inputMode === "options"}
           onClick={() => setInputMode("options")}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+          className={`min-h-10 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
             inputMode === "options"
-              ? "bg-white/20 text-white shadow-md"
+              ? "bg-white/15 text-white shadow-md ring-1 ring-white/15"
               : "bg-white/5 text-gray-400 hover:text-white"
           }`}
         >
@@ -424,12 +461,16 @@ export function MathPlay({
         />
       )}
 
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex items-center justify-center gap-2 text-sm">
         {mathSessionPoints > 0 && (
-          <span className="text-amber-400 font-bold">+{mathSessionPoints} 🧮</span>
+          <span className="rounded-full border border-amber-300/15 bg-amber-300/[0.08] px-3 py-1 text-xs font-bold text-amber-300">
+            +{mathSessionPoints} 🧮 en esta sesión
+          </span>
         )}
         {mathRachaSession > 0 && (
-          <span className="text-green-400 font-bold">🔥 {mathRachaSession}</span>
+          <span className="rounded-full border border-orange-300/15 bg-orange-300/[0.08] px-3 py-1 text-xs font-bold text-orange-200">
+            🔥 {mathRachaSession} seguidas
+          </span>
         )}
       </div>
 
@@ -448,13 +489,16 @@ export function MathPlay({
           onTimeout={handleTimeout}
         />
 
-        <div className="text-center relative z-10">
+        <div className={`relative z-10 w-full rounded-2xl border ${stageStyle.border} bg-black/[0.08] px-4 py-4 text-center sm:py-5`}>
+          <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+            {inputMode === "options" ? "Elegí la respuesta correcta" : "Ingresá el resultado"}
+          </p>
           <p className={`font-bold tracking-wider transition-all duration-500 ${
             stageStyleIdx >= 5 ? "text-5xl text-yellow-300 drop-shadow-lg" :
             stageStyleIdx >= 4 ? "text-4xl text-pink-200 drop-shadow-md" :
             stageStyleIdx >= 3 ? "text-4xl text-amber-200" :
             stageStyleIdx >= 2 ? "text-4xl text-purple-200" :
-            "text-4xl text-white"
+            "text-4xl text-white sm:text-5xl"
           }`}>
             {formatProblem(problem.a, problem.operator, problem.b)}
           </p>
@@ -462,10 +506,17 @@ export function MathPlay({
       </div>
 
       {inputMode === "numpad" && (
-        <div className="w-full flex flex-col items-center gap-4">
-          <div className="text-5xl font-bold text-white min-h-[3rem]">
-            {input || <span className="text-gray-600 font-normal text-2xl">?</span>}
+        <div className="flex w-full flex-col items-center gap-2">
+          <div
+            aria-live="polite"
+            aria-atomic="true"
+            className="flex min-h-12 items-center justify-center font-mono text-4xl font-bold tabular-nums text-white"
+          >
+            {input || <span className="text-gray-500 font-normal">?</span>}
           </div>
+          <p className="hidden text-[10px] text-white/40 sm:block">
+            También podés escribir con el teclado y presionar Enter.
+          </p>
           <Numpad value={input} onInput={setInput} onSubmit={handleNumPadSubmit} />
         </div>
       )}
@@ -480,12 +531,29 @@ export function MathPlay({
             disabled={!timerRunning}
             feedback={feedback}
           />
-          <MathMiniGames problem={problem} />
         </div>
       )}
 
+      <div className="w-full border-t border-white/10 pt-2">
+        <button
+          type="button"
+          aria-expanded={showLearningTools}
+          aria-controls="math-learning-tools"
+          onClick={() => setShowLearningTools((visible) => !visible)}
+          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-2 text-left text-xs font-medium text-white/60 transition-colors hover:bg-white/[0.04] hover:text-white/90"
+        >
+          <span>{showLearningTools ? "Ocultar ayudas para resolver" : "¿Querés una pista o una explicación?"}</span>
+          <span aria-hidden="true" className="text-base">{showLearningTools ? "−" : "+"}</span>
+        </button>
+        {showLearningTools && (
+          <div id="math-learning-tools" className="pt-2">
+            <MathMiniGames problem={problem} />
+          </div>
+        )}
+      </div>
+
       {feedback && (
-        <div className="text-lg font-bold animate-pulse">
+        <div role="status" aria-live="polite" className="rounded-xl border border-white/10 bg-black/20 px-4 py-2 text-center text-base font-bold">
           {feedback.includes("✅") || feedback.includes("¡Correcto") ? (
             <span className="text-green-400">{feedback}</span>
           ) : (

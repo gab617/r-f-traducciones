@@ -57,11 +57,11 @@ export function MilestoneBar({ level, progress, total, title, label, barColor, a
 
   return (
     <div className="w-full text-center relative">
-      <p className={`text-[10px] font-semibold mb-1 transition-colors duration-500 ${accentColor || "text-amber-400"}`}>
+      <p className={`mb-1 text-xs font-semibold transition-colors duration-500 ${accentColor || "text-amber-400"}`}>
         {title}
       </p>
 
-      <div className="relative h-6 mb-0.5">
+      <div className="relative h-4 mb-0.5 sm:h-6">
         {milestones.filter(m => m.pct < 100).map(m => {
           const isReached = reached.has(m.pct);
           const isFresh = fresh === m.pct;
@@ -80,7 +80,7 @@ export function MilestoneBar({ level, progress, total, title, label, barColor, a
         })}
       </div>
 
-      <div className={`relative w-full h-1.5 rounded-full overflow-hidden ring-1 ring-white/10 transition-all duration-700 ${
+      <div className={`relative h-2 w-full overflow-hidden rounded-full ring-1 ring-white/10 transition-all duration-700 ${
         pct >= 100 ? "bg-gray-700/80 shadow-lg shadow-yellow-500/40" : "bg-gray-700/60"
       }`}>
         <div className="absolute inset-0 flex items-center justify-around px-[1px] z-10 pointer-events-none">
@@ -117,7 +117,7 @@ export function MilestoneBar({ level, progress, total, title, label, barColor, a
         </div>
       )}
 
-      <p className="text-[10px] text-gray-400 mt-0.5">{label}</p>
+      <p className="mt-1 text-xs text-gray-400">{label}</p>
     </div>
   );
 }

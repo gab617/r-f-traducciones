@@ -25,21 +25,14 @@ export function Numpad({ value, onInput, onSubmit, disabled }) {
   };
 
   return (
-    <div className="w-full max-w-xs mx-auto">
-      <div className="bg-white/5 rounded-xl p-3 mb-3 text-center min-h-[3rem] flex items-center justify-center">
-        <span className="text-3xl font-mono font-bold text-white">
-          {value || <span className="text-gray-500">0</span>}
-        </span>
-      </div>
-
+    <div data-math-numpad className="mx-auto w-full max-w-[300px]">
       <div className="grid grid-cols-3 gap-2">
         {KEYS.flat().map((key) => {
-          const isNumber = typeof key === "number";
           const isSubmit = key === "✓";
           const isDelete = key === "⌫";
 
           let cls =
-            "py-4 text-xl font-bold rounded-xl transition-all duration-100 active:scale-95 ";
+            "min-h-11 py-2.5 sm:py-3.5 text-xl font-bold rounded-xl transition-all duration-100 active:scale-95 ";
 
           if (isSubmit) {
             cls +=
@@ -50,15 +43,22 @@ export function Numpad({ value, onInput, onSubmit, disabled }) {
             cls += "bg-white/15 text-white hover:bg-white/25";
           }
 
-          if (disabled && (isSubmit || isDelete)) cls += " opacity-50";
+          if (disabled) cls += " opacity-45 cursor-not-allowed";
 
           const label = isSubmit ? "✓" : isDelete ? "⌫" : String(key);
+          const accessibleLabel = isSubmit
+            ? "Enviar respuesta"
+            : isDelete
+              ? "Borrar último dígito"
+              : `Ingresar ${key}`;
 
           return (
             <button
+              type="button"
               key={`numpad-${key}`}
               onClick={() => handlePress(key)}
-              disabled={disabled && (isSubmit || isDelete)}
+              disabled={disabled}
+              aria-label={accessibleLabel}
               className={cls}
             >
               {label}

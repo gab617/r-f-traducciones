@@ -708,7 +708,7 @@ export const STORIES = {
         0: {
           frames: [
             {
-              img: "/aventura/archipielago/mate/entrada/parada-0.png",
+              img: "/aventura/archipielago/mate/entrada/parada-0.jpeg",
               text: "La brújula del bote está rota y las corrientes se cruzan en el muelle. Antes de zarpar tenés que calcular el rumbo correcto.",
             },
           ],
@@ -716,11 +716,11 @@ export const STORIES = {
         3: {
           frames: [
             {
-              img: "/aventura/archipielago/mate/entrada/parada-3.png",
+              img: "/aventura/archipielago/mate/entrada/parada-3.jpeg",
               text: "La Isla Arena emerge entre las olas. Un faro blanco y rojo se alza en su costa.",
             },
             {
-              img: "/aventura/archipielago/mate/entrada/parada-3-f2.png",
+              img: "/aventura/archipielago/mate/entrada/parada-3-f2.jpeg",
               emoji: "⚙️",
               text: "De cerca, el faro esconde una maquinaria de poleas y engranajes. Solo avanza cuando la cuenta es exacta.",
             },
@@ -729,11 +729,11 @@ export const STORIES = {
         7: {
           frames: [
             {
-              img: "/aventura/archipielago/mate/entrada/parada-7.png",
+              img: "/aventura/archipielago/mate/entrada/parada-7.jpeg",
               text: "El galeón aparece cargado de tesoros. Una sombra de oro brilla en su bodega.",
             },
             {
-              img: "/aventura/archipielago/mate/entrada/parada-7-f2.png",
+              img: "/aventura/archipielago/mate/entrada/parada-7-f2.jpeg",
               emoji: "🔐",
               text: "En la bodega, el cofre del tesoro está sellado con un candado numérico. Solo el número correcto abrirá la cerradura.",
             },
@@ -744,7 +744,7 @@ export const STORIES = {
         0: {
           frames: [
             {
-              img: "/aventura/archipielago/mate/correcta/parada-0.png",
+              img: "/aventura/archipielago/mate/correcta/parada-0.jpeg",
               emoji: "🧭",
               text: "¡Buen cálculo! La aguja apunta al rumbo correcto y el bote se desliza entre las olas.",
             },
@@ -753,7 +753,7 @@ export const STORIES = {
         3: {
           frames: [
             {
-              img: "/aventura/archipielago/mate/correcta/parada-3.png",
+              img: "/aventura/archipielago/mate/correcta/parada-3.jpeg",
               emoji: "🗼",
               text: "¡La maquinaria del faro se activa! La luz barre la costa y te muestra el camino.",
             },
@@ -762,7 +762,7 @@ export const STORIES = {
         7: {
           frames: [
             {
-              img: "/aventura/archipielago/mate/correcta/parada-7.png",
+              img: "/aventura/archipielago/mate/correcta/parada-7.jpeg",
               emoji: "💰",
               text: "¡Click! El candado numérico cede y el tesoro se abre. La ruta terminó en el galeón.",
             },
@@ -774,7 +774,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/mate/entrada/parada-0.png",
+                img: "/aventura/archipielago/mate/entrada/parada-0.jpeg",
                 emoji: "🧭",
                 text: "La aguja no se mueve. Ese rumbo no cierra, probá con otro cálculo.",
               },
@@ -785,7 +785,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/mate/entrada/parada-3.png",
+                img: "/aventura/archipielago/mate/entrada/parada-3.jpeg",
                 emoji: "⚙️",
                 text: "Los engranajes se atascan. La cuenta todavía no es exacta, intentá de nuevo.",
               },
@@ -796,7 +796,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/mate/incorrecta/parada-7.png",
+                img: "/aventura/archipielago/mate/incorrecta/parada-7.jpeg",
                 emoji: "🔐",
                 text: "El candado no cede. Ese número no es la llave, probá otra vez.",
               },
@@ -809,7 +809,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/mate/entrada/parada-0.png",
+                img: "/aventura/archipielago/mate/entrada/parada-0.jpeg",
                 emoji: "🧮",
                 text: "Volviste al bote con la brújula en la mano. La corriente espera un nuevo rumbo.",
               },
@@ -820,11 +820,11 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/mate/entrada/parada-3.png",
+                img: "/aventura/archipielago/mate/entrada/parada-3.jpeg",
                 text: "La Isla Arena te recibe de nuevo. El faro sigue mudo sobre la costa.",
               },
               {
-                img: "/aventura/archipielago/mate/entrada/parada-3-f2.png",
+                img: "/aventura/archipielago/mate/entrada/parada-3-f2.jpeg",
                 emoji: "⚙️",
                 text: "La maquinaria reorganiza sus engranajes. La solución cambió, pero sigue a tu alcance.",
               },
@@ -835,11 +835,11 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/mate/entrada/parada-7.png",
+                img: "/aventura/archipielago/mate/entrada/parada-7.jpeg",
                 text: "De nuevo frente al cofre del galeón. El candado sigue sellando el tesoro.",
               },
               {
-                img: "/aventura/archipielago/mate/entrada/parada-7-f2.png",
+                img: "/aventura/archipielago/mate/entrada/parada-7-f2.jpeg",
                 emoji: "🔐",
                 text: "El candado gira a medias y muestra un número nuevo. Está más cerca de lo que creés.",
               },
@@ -850,7 +850,7 @@ export const STORIES = {
       gameOver: {
         frames: [
           {
-            img: "/aventura/archipielago/mate/entrada/parada-0.png",
+            img: "/aventura/archipielago/mate/entrada/parada-0.jpeg",
             emoji: "🌙",
             text: "La marea baja y la Isla Arena queda en silencio. Cuando regreses, nuevas cuentas te esperarán.",
           },
@@ -859,7 +859,7 @@ export const STORIES = {
       ending: {
         frames: [
           {
-            img: "/aventura/archipielago/mate/correcta/parada-7.png",
+            img: "/aventura/archipielago/mate/correcta/parada-7.jpeg",
             emoji: "⚓",
             text: "El tesoro de la Isla del Coral solo responde a cuentas exactas. Cuando la última cifra cierra, la arena se aparta y el cofre emerge con un chasquido: lo calculaste al centímetro. El mar te reconoce como maestra de los números.",
           },
@@ -871,7 +871,7 @@ export const STORIES = {
         0: {
           frames: [
             {
-              img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+              img: "/aventura/archipielago/cosmos/entrada/parada-0.jpeg",
               text: "Al caer la noche, la costa desaparece en el muelle. Solo las estrellas dibujan el rumbo hacia la Isla Coral.",
             },
           ],
@@ -879,11 +879,11 @@ export const STORIES = {
         3: {
           frames: [
             {
-              img: "/aventura/archipielago/cosmos/entrada/parada-3.png",
+              img: "/aventura/archipielago/cosmos/entrada/parada-3.jpeg",
               text: "En el horizonte, la Isla Coral se ilumina con un destello violeta. Un viejo observatorio corona la colina.",
             },
             {
-              img: "/aventura/archipielago/cosmos/entrada/parada-3-f2.png",
+              img: "/aventura/archipielago/cosmos/entrada/parada-3-f2.jpeg",
               emoji: "🔭",
               text: "El telescopio del observatorio apunta al cielo. Identificar el astro correcto reactivará la luz del faro.",
             },
@@ -892,11 +892,11 @@ export const STORIES = {
         7: {
           frames: [
             {
-              img: "/aventura/archipielago/cosmos/entrada/parada-7.png",
+              img: "/aventura/archipielago/cosmos/entrada/parada-7.jpeg",
               text: "El galeón navega bajo un cielo despejado. La Estrella Polar brilla sobre el mástil.",
             },
             {
-              img: "/aventura/archipielago/cosmos/entrada/parada-7-f2.png",
+              img: "/aventura/archipielago/cosmos/entrada/parada-7-f2.jpeg",
               emoji: "✨",
               text: "Con el sextante en mano, el último desafío del cielo decidirá tu llegada a bordo.",
             },
@@ -907,7 +907,7 @@ export const STORIES = {
         0: {
           frames: [
             {
-              img: "/aventura/archipielago/cosmos/correcta/parada-0.png",
+              img: "/aventura/archipielago/cosmos/correcta/parada-0.jpeg",
               emoji: "🌟",
               text: "El firmamento ilumina el rumbo y la noche deja de ser un obstáculo.",
             },
@@ -916,7 +916,7 @@ export const STORIES = {
         3: {
           frames: [
             {
-              img: "/aventura/archipielago/cosmos/correcta/parada-3.png",
+              img: "/aventura/archipielago/cosmos/correcta/parada-3.jpeg",
               emoji: "🔭",
               text: "El observatorio despierta y el cielo vuelve a guiar tu viaje.",
             },
@@ -925,7 +925,7 @@ export const STORIES = {
         7: {
           frames: [
             {
-              img: "/aventura/archipielago/cosmos/correcta/parada-7.png",
+              img: "/aventura/archipielago/cosmos/correcta/parada-7.jpeg",
               emoji: "⭐",
               text: "La Estrella Polar confirma tu rumbo. El galeón te recibe entre las estrellas.",
             },
@@ -937,7 +937,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-0.jpeg",
                 emoji: "☁️",
                 text: "Las nubes tapan el cielo y el rumbo se pierde entre las sombras.",
               },
@@ -948,7 +948,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-3.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-3.jpeg",
                 emoji: "🌒",
                 text: "El telescopio sigue en silencio. El astro correcto todavía no aparece.",
               },
@@ -959,7 +959,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-7.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-7.jpeg",
                 emoji: "🌌",
                 text: "El sextante no reconoce esa estrella. El cielo espera la respuesta verdadera.",
               },
@@ -972,7 +972,7 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-0.jpeg",
                 emoji: "✨",
                 text: "Las nubes se apartan y las estrellas vuelven a aparecer. Probá marcar el rumbo otra vez.",
               },
@@ -983,11 +983,11 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-3.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-3.jpeg",
                 text: "La Isla Coral vuelve a brillar a lo lejos. El observatorio espera.",
               },
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-3-f2.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-3-f2.jpeg",
                 emoji: "🔭",
                 text: "El telescopio se reajusta y apunta a un astro nuevo. La respuesta está en el cielo.",
               },
@@ -998,11 +998,11 @@ export const STORIES = {
           {
             frames: [
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-7.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-7.jpeg",
                 text: "El galeón sigue anclado bajo las estrellas.",
               },
               {
-                img: "/aventura/archipielago/cosmos/entrada/parada-7-f2.png",
+                img: "/aventura/archipielago/cosmos/entrada/parada-7-f2.jpeg",
                 emoji: "✨",
                 text: "La Estrella Polar cambió de lugar en el cielo. Mirá con atención y volverá a brillar.",
               },
@@ -1013,7 +1013,7 @@ export const STORIES = {
       gameOver: {
         frames: [
           {
-            img: "/aventura/archipielago/cosmos/entrada/parada-0.png",
+            img: "/aventura/archipielago/cosmos/entrada/parada-0.jpeg",
             emoji: "🌑",
             text: "La noche cubre el mar y el camino de Cosmos se apaga. Cuando regreses, el firmamento volverá a guiarte.",
           },
@@ -1022,7 +1022,7 @@ export const STORIES = {
       ending: {
         frames: [
           {
-            img: "/aventura/archipielago/cosmos/correcta/parada-7.png",
+            img: "/aventura/archipielago/cosmos/correcta/parada-7.jpeg",
             emoji: "⚓",
             text: "El faro celeste alinea sus destellos con las estrellas del viaje. El galeón levanta anclas hacia la noche abierta, siguiendo la ruta de constelaciones que vos mismo trazaste. El cielo guardará ese camino para siempre.",
           },

@@ -44,20 +44,31 @@ function TopBarContent() {
   }
 
   return (
-    <div className="flex sm:gap-3 items-center mx-auto justify-between w-[100%]">
-      <h1 className="text-white mt-2 ml-2 sm:ml-0">
+    <div className="mx-auto flex w-full items-center justify-between gap-2">
+      <h1 className={`ml-2 mt-2 min-w-0 truncate text-white sm:ml-0 ${isMath ? "text-xs sm:text-base" : ""}`}>
         Hola!{" "}
         <span className="font-bold text-yellow-400">
           {user.user ? user.user : "guest"}
         </span>
       </h1>
-      <div className="text-white text-end mr-2">
-        {isMath && "🧮 "}Puntuacion:{" "}
+      <div className={`mr-2 shrink-0 text-end text-white ${isMath ? "text-[11px] sm:text-sm" : ""}`}>
+        {isMath && "🧮 "}
+        {isMath ? (
+          <>
+            <span className="hidden sm:inline">Puntuación:</span>
+            <span className="sm:hidden">Pts.:</span>
+          </>
+        ) : "Puntuación:"}{" "}
         <span className="text-yellow-400 font-semibold">
           {" "}
           {isMath ? mathSessionPoints : sessionPoints}
         </span>{" "}
-        Racha actual:{" "}
+        {isMath ? (
+          <>
+            <span className="hidden sm:inline">Racha actual:</span>
+            <span className="sm:hidden">Racha:</span>
+          </>
+        ) : "Racha actual:"}{" "}
         <span className="text-yellow-400 font-semibold">
           {isMath ? mathRachaSession : rachaSession}
         </span>

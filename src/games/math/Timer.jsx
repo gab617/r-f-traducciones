@@ -34,11 +34,27 @@ export function Timer({ duration, onTimeout, running }) {
     pct > 50 ? "bg-green-500" : pct > 25 ? "bg-yellow-500" : "bg-red-500";
 
   return (
-    <div className="w-full">
-      <div className="flex justify-between text-xs text-gray-400 mb-1">
-        <span>⏱ {Math.ceil(remaining)}s</span>
+    <div className="w-full" aria-label="Temporizador">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-white/45">
+          Tiempo restante
+        </span>
+        <span className={`rounded-full border px-2.5 py-1 font-mono text-xs font-bold tabular-nums ${
+          remaining <= 5
+            ? "border-red-300/30 bg-red-500/15 text-red-200 animate-pulse"
+            : "border-white/10 bg-white/5 text-white/80"
+        }`}>
+          ⏱ {Math.ceil(remaining)} s
+        </span>
       </div>
-      <div className="w-full h-2 bg-gray-700 rounded-full overflow-hidden">
+      <div
+        role="progressbar"
+        aria-label="Tiempo restante"
+        aria-valuemin={0}
+        aria-valuemax={duration}
+        aria-valuenow={Math.ceil(remaining)}
+        className="h-2.5 w-full overflow-hidden rounded-full bg-gray-700/80 ring-1 ring-white/10"
+      >
         <div
           className={`h-full rounded-full transition-all duration-100 ${color}`}
           style={{ width: `${pct}%` }}
