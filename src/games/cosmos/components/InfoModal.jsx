@@ -11,111 +11,180 @@ function EmojiFallback({ name }) {
   const map = {
     Sol: "☀️", Mercurio: "🪨", Venus: "🌋", Tierra: "🌍",
     Marte: "🔴", Júpiter: "🟠", Saturno: "🪐", Urano: "🔵", Neptuno: "💙",
+    Plutón: "🧊", Ceres: "⚪", Haumea: "🧊", Makemake: "🔴", Eris: "⚪",
+    Luna: "🌕", "Cinturón principal de asteroides": "☄️",
+    "Cinturón de Kuiper": "🧊", "Nube de Oort": "✨",
+    "Cometa 1P/Halley": "☄️", Meteoroide: "🪨", Meteoro: "🌠",
+    Meteorito: "🪨",
   };
   return <span className="text-6xl">{map[name] || "🌑"}</span>;
 }
 
 function ImageSection({ selected }) {
+  const image = PLANET_IMAGES[selected.name];
   return (
     <div className="relative w-full aspect-[16/9] overflow-hidden" style={{
       WebkitMaskImage: "radial-gradient(ellipse 92% 88% at 50% 50%, black 55%, transparent 100%)",
       maskImage: "radial-gradient(ellipse 92% 88% at 50% 50%, black 55%, transparent 100%)",
     }}>
-      <img
-        src={PLANET_IMAGES[selected.name]}
-        alt={selected.name}
-        loading="lazy"
-        decoding="async"
-        className="w-full h-full object-contain"
-        onError={(e) => {
-          e.target.style.display = "none";
-          const fallback = e.target.parentElement.querySelector("[data-fallback]");
-          if (fallback) fallback.style.display = "flex";
-        }}
-      />
-      <div data-fallback className="absolute inset-0 items-center justify-center opacity-0" style={{ display: "none" }}>
-        <EmojiFallback name={selected.name} />
-      </div>
+      {image ? (
+        <>
+          <img
+            src={image}
+            alt={selected.name}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-contain"
+            onError={(e) => {
+              e.target.style.display = "none";
+              const fallback = e.target.parentElement.querySelector("[data-fallback]");
+              if (fallback) fallback.style.display = "flex";
+            }}
+          />
+          <div data-fallback className="absolute inset-0 items-center justify-center opacity-0" style={{ display: "none" }}>
+            <EmojiFallback name={selected.name} />
+          </div>
+        </>
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center">
+          <EmojiFallback name={selected.name} />
+        </div>
+      )}
     </div>
   );
 }
 
+function getRows(selected) {
+  const rows = [
+    ["Tipo", selected.classification || selected.type],
+    ["Diámetro", selected.diam || selected.diameter],
+    [
+      selected.parentName ? "Satélite de" : "Distancia media",
+      selected.parentName
+        ? `${selected.parentName} · ${selected.distSol || ""}`
+        : selected.distSol,
+    ],
+    ["Período orbital", selected.orbita || (selected.orbitDays ? `${selected.orbitDays} días` : undefined)],
+    ["Semieje mayor", selected.semiMajorAU ? `${selected.semiMajorAU} AU` : undefined],
+    ["Temperatura", selected.temp],
+    ["Gravedad", selected.gravedad],
+    ["Día", selected.dia],
+    [
+      selected.name === "Sol" ? "Planetas" : "Lunas",
+      selected.lunas === undefined ? undefined : selected.lunas,
+    ],
+    ["Composición", selected.composition],
+    ["Atmósfera", selected.atmosfera],
+    ["Etapa", selected.stage],
+    ["Sistema de anillos", selected.ringDescription],
+  ];
+
+  return rows.filter(([, value]) => value !== undefined && value !== null && value !== "");
+}
+
+function ObjectBadge({ selected, accent }) {
+  const label =
+    selected.category === "dwarfPlanet"
+      ? "Planeta enano"
+      : selected.category === "moon"
+        ? "Satélite natural"
+        : selected.conceptual
+          ? "Representación conceptual"
+          : null;
+
+  if (!label) return null;
+  return (
+    <span className={`text-[10px] ${accent.badge} rounded-full px-2 py-0.5`}>
+      {label}
+    </span>
+  );
+}
+
 function DataGrid({ selected, accent }) {
+  const rows = getRows(selected);
   return (
     <div className="px-6 pb-6 pt-2">
-      {selected.name === "Plutón" && (
-        <p className="text-[11px] text-red-400/80 italic mb-3">
-          ⚠ Ex-planeta desde 2006 (reclasificado por la UAI)
-        </p>
-      )}
       <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm mb-4">
-        <Row label="Tipo" value={selected.type} labelColor={accent.text} />
-        <Row label="Diámetro" value={selected.diam} labelColor={accent.text} />
-        {selected.name !== "Sol" && (
-          <Row label="Distancia del Sol" value={selected.distSol} labelColor={accent.text} />
-        )}
-        <Row label="Órbita" value={selected.orbita} labelColor={accent.text} />
-        <Row label="Temperatura" value={selected.temp} labelColor={accent.text} />
-        <Row label="Gravedad" value={selected.gravedad} labelColor={accent.text} />
-        <Row label="Día" value={selected.dia} labelColor={accent.text} />
-        <Row label={selected.name === "Sol" ? "Planetas" : "Lunas"} value={selected.lunas} accent labelColor={accent.text} />
+        {rows.map(([label, value]) => (
+          <Row key={label} label={label} value={value} labelColor={accent.text} multiline />
+        ))}
         {selected.lunas_nombres && (
           <div className="col-span-2">
-            <Row label="Principales" value={selected.lunas_nombres} labelColor={accent.text} />
+            <Row label="Satélites destacados" value={selected.lunas_nombres} labelColor={accent.text} multiline />
           </div>
         )}
-      </div>
-      <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-sm mb-4">
-        <Row label="Atmósfera" value={selected.atmosfera} multiline labelColor={accent.text} />
-        <Row label="Composición" value={selected.composition} multiline labelColor={accent.text} />
-        {selected.extra && (
-          <div className="col-span-2">
-            <Row label="Extra" value={selected.extra} multiline labelColor={accent.text} />
-          </div>
-        )}
+      {selected.extra && <div className="col-span-2"><Row label="Dato adicional" value={selected.extra} multiline labelColor={accent.text} /></div>}
       </div>
       <div className={`border-t ${accent.border} pt-3`}>
         <p className="text-gray-400 text-sm leading-relaxed">{selected.fact}</p>
+        {selected.sourceUrl && (
+          <a
+            href={selected.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-flex text-[10px] text-cyan-200/70 underline decoration-cyan-200/30 underline-offset-2 hover:text-cyan-100"
+          >
+            Fuente científica ↗
+          </a>
+        )}
+        {selected.relatedSourceUrl && (
+          <a
+            href={selected.relatedSourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-3 mt-3 inline-flex text-[10px] text-cyan-200/70 underline decoration-cyan-200/30 underline-offset-2 hover:text-cyan-100"
+          >
+            Gráfico JPL ↗
+          </a>
+        )}
       </div>
     </div>
   );
 }
 
 function DataList({ selected, accent }) {
+  const rows = getRows(selected);
   return (
     <div className="space-y-3 text-sm">
-      <Row label="Tipo" value={selected.type} labelColor={accent.text} />
-      {selected.name === "Plutón" && (
-        <p className="text-[11px] text-red-400/80 italic">
-          ⚠ Ex-planeta desde 2006 (reclasificado por la UAI)
-        </p>
-      )}
-      <Row label="Diámetro" value={selected.diam} labelColor={accent.text} />
-      {selected.name !== "Sol" && (
-        <Row label="Distancia del Sol" value={selected.distSol} labelColor={accent.text} />
-      )}
-      <Row label="Órbita" value={selected.orbita} labelColor={accent.text} />
-      <Row label="Temperatura" value={selected.temp} labelColor={accent.text} />
-      <Row label="Gravedad" value={selected.gravedad} labelColor={accent.text} />
-      <Row label="Día" value={selected.dia} labelColor={accent.text} />
-      <Row label={selected.name === "Sol" ? "Planetas" : "Lunas"} value={selected.lunas} accent labelColor={accent.text} />
+      {rows.map(([label, value]) => (
+        <Row key={label} label={label} value={value} labelColor={accent.text} multiline />
+      ))}
       {selected.lunas_nombres && (
-        <Row label="Principales" value={selected.lunas_nombres} small labelColor={accent.text} />
+        <Row label="Satélites destacados" value={selected.lunas_nombres} small labelColor={accent.text} />
       )}
-      <Row label="Atmósfera" value={selected.atmosfera} multiline labelColor={accent.text} />
-      <Row label="Composición" value={selected.composition} multiline labelColor={accent.text} />
       {selected.extra && <Row label="Extra" value={selected.extra} multiline labelColor={accent.text} />}
       <div className={`border-t ${accent.border} pt-3 mt-1`}>
         <p className="text-gray-400 text-xs leading-relaxed">{selected.fact}</p>
+        {selected.sourceUrl && (
+          <a
+            href={selected.sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-flex text-[10px] text-cyan-200/70 underline decoration-cyan-200/30 underline-offset-2 hover:text-cyan-100"
+          >
+            Fuente científica ↗
+          </a>
+        )}
+        {selected.relatedSourceUrl && (
+          <a
+            href={selected.relatedSourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="ml-3 mt-3 inline-flex text-[10px] text-cyan-200/70 underline decoration-cyan-200/30 underline-offset-2 hover:text-cyan-100"
+          >
+            Gráfico JPL ↗
+          </a>
+        )}
       </div>
     </div>
   );
 }
 
-export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, onNavigate, modalScrollRef }) {
+export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, onNavigate, modalScrollRef, contained = false }) {
   const accent = themeAccent || FALLBACK_ACCENT;
 
   useEffect(() => {
+    if (contained) return undefined;
     const scrollY = window.scrollY;
     const { body, documentElement } = document;
     const previousStyles = {
@@ -146,13 +215,15 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
       documentElement.style.overflow = previousStyles.rootOverflow;
       window.scrollTo(0, scrollY);
     };
-  }, []);
+  }, [contained]);
+
+  const overlayPosition = contained ? "absolute" : "fixed";
 
   if (isMobile) {
     return (
       <div
         data-cosmos-modal
-        className="fixed inset-0 z-[70] flex items-end overscroll-none bg-black/55 backdrop-blur-[2px]"
+        className={`${overlayPosition} inset-0 z-[70] flex items-end overscroll-none bg-black/55 backdrop-blur-[2px]`}
         onClick={onClose}
         onPointerDown={(event) => event.stopPropagation()}
         onWheel={(event) => event.stopPropagation()}
@@ -172,9 +243,7 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
             <button aria-label="Astro anterior" onClick={() => onNavigate(-1)} className={`${accent.text} opacity-60 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>‹</button>
             <h3 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
               {selected.name}
-              {selected.name === "Plutón" && (
-                <span className={`text-[10px] ${accent.badge} px-2 py-0.5 rounded-full`}>Planeta enano</span>
-              )}
+              <ObjectBadge selected={selected} accent={accent} />
             </h3>
             <div className="flex items-center gap-2">
               <button aria-label="Siguiente astro" onClick={() => onNavigate(1)} className={`${accent.text} opacity-60 hover:opacity-100 transition-opacity text-2xl leading-none px-1`}>›</button>
@@ -216,7 +285,7 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
   return (
     <div
       data-cosmos-modal
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-[2px]"
+      className={`${overlayPosition} inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-[2px]`}
       onClick={onClose}
       onPointerDown={(event) => event.stopPropagation()}
       onWheel={(event) => event.stopPropagation()}
@@ -244,11 +313,9 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
         onWheel={(e) => e.stopPropagation()}
       >
         <div className={`shrink-0 flex items-center justify-center px-6 py-4 border-b ${accent.border}`}>
-          <h3 className={`text-2xl font-bold ${accent.text} flex items-center gap-3`}>
-            {selected.name}
-            {selected.name === "Plutón" && (
-              <span className={`text-[10px] ${accent.badge} px-2 py-0.5 rounded-full`}>Planeta enano</span>
-            )}
+            <h3 className={`text-2xl font-bold ${accent.text} flex items-center gap-3`}>
+              {selected.name}
+              <ObjectBadge selected={selected} accent={accent} />
           </h3>
           <button onClick={onClose} className={`absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full ${accent.badge} transition-colors text-sm`}>✕</button>
         </div>
