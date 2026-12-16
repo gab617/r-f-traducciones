@@ -180,7 +180,7 @@ function DataList({ selected, accent }) {
   );
 }
 
-export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, onNavigate, modalScrollRef, contained = false }) {
+export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, onNavigate, modalScrollRef, contained = false, wide = false }) {
   const accent = themeAccent || FALLBACK_ACCENT;
 
   useEffect(() => {
@@ -218,6 +218,93 @@ export function InfoModal({ selected, isMobile, accent: themeAccent, onClose, on
   }, [contained]);
 
   const overlayPosition = contained ? "absolute" : "fixed";
+
+  // Fullscreen landscape: use the width. Image on one side, scrollable data on
+  // the other, so the picture is never cropped and the facts need little scroll.
+  if (wide) {
+    return (
+      <div
+        data-cosmos-modal
+        className={`${overlayPosition} inset-0 z-[70] flex items-center justify-center bg-black/60 p-2 backdrop-blur-[2px]`}
+        onClick={onClose}
+        onPointerDown={(event) => event.stopPropagation()}
+        onWheel={(event) => event.stopPropagation()}
+        onTouchStart={(event) => event.stopPropagation()}
+        onTouchMove={(event) => event.stopPropagation()}
+        onTouchEnd={(event) => event.stopPropagation()}
+      >
+        <div
+          className={`flex h-[min(94dvh,620px)] w-[min(96vw,1180px)] flex-col overflow-hidden rounded-2xl border bg-gradient-to-br ${accent.bg} ${accent.border} shadow-[0_8px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl animate-[scaleIn_0.25s_ease-out]`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className={`flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2 ${accent.headerBg} ${accent.border}`}>
+            <button
+              aria-label="Astro anterior"
+              onClick={() => onNavigate(-1)}
+              className={`${accent.text} flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-2xl leading-none opacity-60 transition-opacity hover:opacity-100`}
+            >
+              ‹
+            </button>
+            <h3 className={`min-w-0 truncate text-base font-bold ${accent.text} flex items-center justify-center gap-2 sm:text-lg`}>
+              <span className="truncate">{selected.name}</span>
+              <ObjectBadge selected={selected} accent={accent} />
+            </h3>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                aria-label="Siguiente astro"
+                onClick={() => onNavigate(1)}
+                className={`${accent.text} flex h-8 w-8 items-center justify-center rounded-full text-2xl leading-none opacity-60 transition-opacity hover:opacity-100`}
+              >
+                ›
+              </button>
+              <button
+                aria-label="Cerrar ficha"
+                onClick={onClose}
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm transition-colors ${accent.badge}`}
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-row">
+            <div className="relative flex w-[36%] shrink-0 items-center justify-center overflow-hidden border-r border-white/5 p-2">
+              {PLANET_IMAGES[selected.name] ? (
+                <img
+                  src={PLANET_IMAGES[selected.name]}
+                  alt={selected.name}
+                  loading="lazy"
+                  decoding="async"
+                  className="max-h-full max-w-full object-contain drop-shadow-[0_0_28px_rgba(0,0,0,0.55)]"
+                  onError={(event) => {
+                    event.target.style.display = "none";
+                    const fallback = event.target.parentElement.querySelector("[data-wide-fallback]");
+                    if (fallback) fallback.style.display = "flex";
+                  }}
+                />
+              ) : (
+                <EmojiFallback name={selected.name} />
+              )}
+              <div
+                data-wide-fallback
+                className="absolute inset-0 hidden items-center justify-center text-5xl"
+              >
+                <EmojiFallback name={selected.name} />
+              </div>
+            </div>
+
+            <div
+              ref={modalScrollRef}
+              className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-5"
+              style={{ WebkitOverflowScrolling: "touch" }}
+            >
+              <DataGrid selected={selected} accent={accent} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (isMobile) {
     return (

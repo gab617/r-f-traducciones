@@ -25,6 +25,52 @@ const ORBIT_COLOR = 0x9db2d0;
 const ORBITAL_SPEEDS = computeOrbitSpeeds(SOLAR_BODIES);
 const TAIL_FORWARD = new THREE.Vector3(1, 0, 0);
 
+// Visual inclinations: real planetary tilts are 0–7°, which reads as a flat
+// disk from the elevated camera. Keep their relative ordering, exaggerate the
+// range and give each orbit a different ascending node so the planes separate.
+// This is illustrative, not an ephemeris (the fichas show the real values).
+const ORBIT_TILTS = new Map(
+  SOLAR_BODIES.map((body, index) => [
+    body.id || body.name,
+    {
+      inclination: THREE.MathUtils.degToRad(
+        3 + Math.min(15, (body.inclinationDeg || 0) * 2)
+      ),
+      ascendingNode: THREE.MathUtils.degToRad((index * 137.508) % 360),
+    },
+  ])
+);
+// Halley keeps its real 162° retrograde plane so its drawn orbit and mesh
+// continue to match.
+const HALLEY_TILT = {
+  inclination: THREE.MathUtils.degToRad(HALLEYS_COMET.inclinationDeg),
+  ascendingNode: 0,
+};
+
+function getOrbitTilt(body) {
+  if (body.id === HALLEYS_COMET.id || body.name === HALLEYS_COMET.name) {
+    return HALLEY_TILT;
+  }
+  return (
+    ORBIT_TILTS.get(body.id || body.name) || {
+      inclination: THREE.MathUtils.degToRad(body.inclinationDeg || 0),
+      ascendingNode: 0,
+    }
+  );
+}
+
+function applyOrbitTilt(x, z, tilt, target = new THREE.Vector3()) {
+  const inclinedY = z * Math.sin(tilt.inclination);
+  const inclinedZ = z * Math.cos(tilt.inclination);
+  const cosNode = Math.cos(tilt.ascendingNode);
+  const sinNode = Math.sin(tilt.ascendingNode);
+  return target.set(
+    x * cosNode - inclinedZ * sinNode,
+    inclinedY,
+    x * sinNode + inclinedZ * cosNode
+  );
+}
+
 const LAYER_OPTIONS = [
   { id: "dwarfs", label: "Enanos" },
   { id: "moons", label: "Lunas" },
@@ -79,12 +125,12 @@ function getOrbitalPosition(body, meanAnomaly, target = new THREE.Vector3()) {
   const radiusAU = Math.sqrt(x * x + z * z);
   const angle = Math.atan2(z, x);
   const radius = mapAUToScene(radiusAU);
-  const inclination = THREE.MathUtils.degToRad(body.inclinationDeg || 0);
 
-  return target.set(
+  return applyOrbitTilt(
     radius * Math.cos(angle),
-    radius * Math.sin(angle) * Math.sin(inclination),
-    radius * Math.sin(angle) * Math.cos(inclination)
+    radius * Math.sin(angle),
+    getOrbitTilt(body),
+    target
   );
 }
 
@@ -93,20 +139,18 @@ function createOrbitLine(body, material, segments = 144) {
   const semiMajorAU = body.semiMajorAU;
   const eccentricity = body.eccentricity || 0;
   const semiLatusRectum = semiMajorAU * (1 - eccentricity * eccentricity);
-  const inclination = THREE.MathUtils.degToRad(body.inclinationDeg || 0);
+  const tilt = getOrbitTilt(body);
 
   for (let index = 0; index < segments; index += 1) {
     const anomaly = (index / segments) * Math.PI * 2;
     const radiusAU =
       semiLatusRectum / (1 + eccentricity * Math.cos(anomaly));
     const radius = mapAUToScene(radiusAU);
-    const x = radius * Math.cos(anomaly);
-    const z = radius * Math.sin(anomaly);
     points.push(
-      new THREE.Vector3(
-        x,
-        z * Math.sin(inclination),
-        z * Math.cos(inclination)
+      applyOrbitTilt(
+        radius * Math.cos(anomaly),
+        radius * Math.sin(anomaly),
+        tilt
       )
     );
   }
@@ -627,20 +671,17 @@ function drawHalleyOrbit(cometGroup) {
   const p =
     HALLEYS_COMET.semiMajorAU *
     (1 - HALLEYS_COMET.eccentricity * HALLEYS_COMET.eccentricity);
-  const inclination = THREE.MathUtils.degToRad(HALLEYS_COMET.inclinationDeg);
 
   for (let index = 0; index < 220; index += 1) {
     const anomaly = (index / 220) * Math.PI * 2;
     const radiusAU =
       p / (1 + HALLEYS_COMET.eccentricity * Math.cos(anomaly));
     const radius = mapAUToScene(radiusAU);
-    const x = radius * Math.cos(anomaly);
-    const z = radius * Math.sin(anomaly);
     points.push(
-      new THREE.Vector3(
-        x,
-        z * Math.sin(inclination),
-        z * Math.cos(inclination)
+      applyOrbitTilt(
+        radius * Math.cos(anomaly),
+        radius * Math.sin(anomaly),
+        HALLEY_TILT
       )
     );
   }
@@ -1568,7 +1609,10 @@ export function SolarSystem3D({
     sceneApiRef.current.moonOrbitLines.forEach((orbit) => {
       orbit.visible = layers.orbits && layers.moons;
     });
-  }, [layers]);
+    // The scene is rebuilt when isMobile changes (e.g. rotating to landscape).
+    // Re-apply the layer state so disabled layers such as Oort don't come back
+    // visible while their buttons remain unpressed.
+  }, [layers, isMobile]);
 
   useEffect(() => {
     if (!focusRequest?.bodyId) return;
@@ -1656,22 +1700,6 @@ export function SolarSystem3D({
   return (
     <div className="absolute inset-0">
       <div ref={mountRef} className="absolute inset-0" />
-
-      <div className={`pointer-events-none absolute z-20 flex flex-col gap-1 ${
-        fullscreen ? "left-2 top-2" : isMobile ? "left-3 top-14" : "left-5 top-5"
-      }`}>
-        <span className={`inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-slate-950/65 text-[9px] font-medium uppercase tracking-[0.15em] text-cyan-100/85 backdrop-blur-md sm:text-[10px] ${
-          fullscreen ? "px-2 py-1" : "px-3 py-1.5"
-        }`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${animating ? "animate-pulse bg-emerald-300" : "bg-amber-300"}`} />
-          {animating ? "Modelo en movimiento" : "Modelo en pausa"}
-        </span>
-        {!fullscreen && (
-          <span className="max-w-[13rem] rounded-lg bg-slate-950/55 px-2 py-1 text-[9px] text-white/55 backdrop-blur">
-            Texturas ilustrativas · escala radial logarítmica · tamaños no a escala
-          </span>
-        )}
-      </div>
 
       <Controls
         fullscreen={fullscreen}
@@ -1809,7 +1837,7 @@ export function SolarSystem3D({
             </>
           )}
           <p className="col-span-2 mt-1 text-[9px] text-white/40 sm:col-span-3">
-            La escala radial es logarítmica; la nube de Oort es conceptual.
+            Escala radial logarítmica; inclinaciones exageradas para distinguir los planos; la nube de Oort es conceptual.
           </p>
         </div>
       )}
@@ -1869,24 +1897,26 @@ export function SolarSystem3D({
         </div>
       )}
 
-      {layers.halley && (
+      {focusedBodyName && !modalOpen && (
         <button
           type="button"
-          onClick={() => onSelectBody(HALLEYS_COMET.id)}
-          className="absolute left-2 top-[5.8rem] z-20 rounded-xl border border-sky-200/15 bg-slate-950/65 px-2.5 py-1.5 text-left text-[9px] text-sky-100/80 shadow-lg backdrop-blur-md sm:left-4 sm:top-[5.5rem]"
+          aria-label={`Ver ficha de ${focusedBodyName}, centrado`}
+          onClick={() => onSelectBody(focusedBodyId)}
+          className={`pointer-events-auto absolute left-2 z-20 flex max-w-[min(70vw,260px)] items-center gap-1.5 rounded-full border border-cyan-100/20 bg-slate-950/75 py-1 pl-2.5 pr-1 text-[9px] text-cyan-50/90 shadow-lg backdrop-blur-md transition hover:border-cyan-100/50 hover:bg-slate-950/90 active:scale-95 sm:left-4 ${
+            fullscreen
+              ? "top-[3.5rem]"
+              : isMobile
+                ? "top-16"
+                : "top-3 sm:top-4"
+          }`}
         >
-          ☄ 1P/Halley · núcleo · coma · cola de polvo e iones
+          <span aria-live="polite" className="truncate">
+            <strong className="font-semibold">{focusedBodyName}</strong> centrado
+          </span>
+          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-200/15 text-[10px] text-cyan-100 animate-pulse">
+            👆
+          </span>
         </button>
-      )}
-
-      {focusedBodyName && !modalOpen && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="absolute left-2 top-[8.3rem] z-20 max-w-[min(90%,320px)] rounded-xl border border-cyan-100/15 bg-slate-950/70 px-2.5 py-1.5 text-[9px] text-cyan-50/85 shadow-lg backdrop-blur-md sm:left-4"
-        >
-          <strong>{focusedBodyName}</strong> centrado · tocá de nuevo para ver su ficha
-        </div>
       )}
 
       {fullscreen && (
