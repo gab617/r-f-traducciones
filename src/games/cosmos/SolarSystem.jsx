@@ -477,8 +477,12 @@ export function SolarSystem() {
               style={{ background: "radial-gradient(ellipse at 50% 52%, rgba(251,146,60,.13), transparent 19%), radial-gradient(ellipse at 16% 12%, rgba(59,130,246,.11), transparent 30%)" }}
             />
 
-            <div className={`pointer-events-none absolute z-20 flex flex-col gap-1 ${isMobile ? "left-4 top-16" : "left-4 top-4 sm:left-6 sm:top-5"}`}>
-              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-slate-950/45 px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.16em] text-white/75 backdrop-blur-md sm:text-[10px]">
+            <div className={`pointer-events-none absolute z-20 flex flex-col gap-1 ${
+              fullscreen ? "left-2 top-2" : isMobile ? "left-4 top-16" : "left-4 top-4 sm:left-6 sm:top-5"
+            }`}>
+              <span className={`inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-slate-950/45 font-medium uppercase tracking-[0.16em] text-white/75 backdrop-blur-md ${
+                fullscreen ? "px-2 py-1 text-[9px]" : "px-3 py-1.5 text-[9px] sm:text-[10px]"
+              }`}>
                 <span className={`h-1.5 w-1.5 rounded-full ${animating ? "animate-pulse bg-emerald-300" : "bg-amber-300"}`} />
                 {animating ? "Órbitas en movimiento" : "Vista en pausa"}
               </span>
@@ -567,7 +571,7 @@ export function SolarSystem() {
             </div>
 
             <div className={`pointer-events-none absolute left-4 z-20 flex items-center gap-2 text-[9px] text-white/50 sm:left-6 sm:text-[10px] ${
-              fullscreen ? "bottom-[5.5rem] sm:bottom-[6rem]" : "bottom-3 sm:bottom-4"
+              fullscreen ? "bottom-[4.6rem] sm:bottom-[5rem]" : "bottom-3 sm:bottom-4"
             }`}>
               <span className="h-px w-5 bg-cyan-200/50" />
               <span className="sm:hidden">Tocá un astro · tamaños no a escala</span>

@@ -3,17 +3,16 @@ import { useState } from "react";
 export function Controls({ fullscreen, animating, speedMultiplier, controlsOpacity = 0.7, onControlsActive, isMobile, onCentrar, onZoomIn, onZoomOut, onSpeedChange, onToggleAnim, onToggleFullscreen }) {
   const [hovered, setHovered] = useState(false);
 
-  const compact = fullscreen && isMobile;
+  // Fullscreen is always compact, regardless of orientation: on a phone in
+  // landscape innerWidth > 768 so isMobile flips to false, and the small
+  // variant must still apply. The solar system is the hero in fullscreen.
+  const compact = fullscreen;
 
-  // In fullscreen the controls sit in a bottom dock (not absolute over the scene)
-  // so they never overlap the 3D layer bar or the scene content.
   const group = fullscreen
-    ? `mx-auto flex w-full max-w-[720px] flex-nowrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/80 px-2.5 py-2 shadow-xl shadow-black/30 backdrop-blur-md ${compact ? "gap-1 px-2 py-1.5" : ""}`
+    ? "mx-auto flex w-fit max-w-[calc(100vw-1rem)] flex-nowrap items-center justify-center gap-1 rounded-full border border-white/10 bg-slate-950/70 px-1.5 py-1 shadow-lg shadow-black/25 backdrop-blur-md"
     : isMobile
       ? "w-full flex-nowrap justify-between gap-1 rounded-2xl border border-white/10 bg-slate-950/65 px-2 py-1.5 shadow-xl shadow-black/20 backdrop-blur-md"
       : "flex flex-wrap justify-center items-center gap-1.5 rounded-full border border-white/10 bg-slate-950/60 p-1.5 opacity-100 shadow-xl shadow-black/20 backdrop-blur-md";
-
-  const groupGap = !fullscreen && !isMobile ? "" : "";
 
   const btnBase = fullscreen
     ? "bg-gradient-to-b from-white/15 to-white/5 text-white/80 border border-white/10 shadow-sm"
@@ -22,12 +21,12 @@ export function Controls({ fullscreen, animating, speedMultiplier, controlsOpaci
   return (
     <div className={`pointer-events-none transition-all duration-500 ${
       fullscreen
-        ? "absolute inset-x-0 bottom-[4.5rem] z-40 px-2 sm:bottom-[5rem]"
+        ? "absolute inset-x-0 bottom-[2.7rem] z-40 px-2 sm:bottom-[3.2rem]"
         : `absolute z-30 ${isMobile ? "left-2 right-2 top-2 p-1" : "right-2 top-2 p-1 sm:right-4 sm:top-4"}`
     }`}>
       <div
-        className={`pointer-events-auto transition-all duration-500 ${group} ${groupGap} ${fullscreen ? "" : "flex items-end"}`}
-        style={{ opacity: fullscreen ? (hovered ? 1 : controlsOpacity) : undefined }}
+        className={`pointer-events-auto transition-all duration-500 ${group} ${fullscreen ? "" : "flex items-end"}`}
+        style={{ opacity: fullscreen ? (hovered ? 1 : Math.max(controlsOpacity, 0.65)) : undefined }}
         onPointerDown={(e) => { e.stopPropagation(); onControlsActive?.(); }}
         onTouchStart={(e) => { e.stopPropagation(); onControlsActive?.(); }}
         onMouseEnter={() => setHovered(true)}
@@ -48,8 +47,8 @@ export function Controls({ fullscreen, animating, speedMultiplier, controlsOpaci
             flex items-center justify-center ${fullscreen ? "w-7 h-7 text-[11px]" : "w-8 h-8 text-sm"} ${btnBase}`}>
           −
         </button>
-        <div className={`flex items-center ${compact || isMobile ? "gap-1" : "gap-1.5"} ${fullscreen ? "w-full" : isMobile ? "min-w-0 flex-1 justify-center" : ""}`}>
-          <span className={`drop-shadow ${compact ? "text-[8px]" : fullscreen ? "text-[9px]" : "text-[11px]"} ${isMobile && !fullscreen ? "hidden" : "text-white/40"}`}>🐢</span>
+        <div className={`flex items-center ${compact || isMobile ? "gap-1" : "gap-1.5"} ${fullscreen ? (compact ? "w-[min(28vw,110px)] shrink-0" : "w-[min(36vw,220px)] shrink-0") : isMobile ? "min-w-0 flex-1 justify-center" : ""}`}>
+          {!compact && <span className={`drop-shadow ${fullscreen ? "text-[9px]" : "text-[11px]"} ${isMobile && !fullscreen ? "hidden" : "text-white/40"}`}>🐢</span>}
           <input
             aria-label="Velocidad de animación"
             type="range"
@@ -58,7 +57,7 @@ export function Controls({ fullscreen, animating, speedMultiplier, controlsOpaci
             step="0.05"
             value={speedMultiplier}
             onChange={(e) => onSpeedChange(Number(e.target.value))}
-            className={`${compact ? "flex-1 h-2.5" : fullscreen ? "flex-1 h-3" : isMobile ? "w-14 h-4" : "w-24 h-4"} accent-amber-400 bg-white/10 rounded-full appearance-none cursor-pointer
+            className={`${compact ? "w-full h-1.5" : fullscreen ? "w-full h-2.5" : isMobile ? "w-14 h-4" : "w-24 h-4"} accent-amber-400 bg-white/10 rounded-full appearance-none cursor-pointer
               [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full
               [&::-webkit-slider-thumb]:bg-gradient-to-b [&::-webkit-slider-thumb]:from-amber-300 [&::-webkit-slider-thumb]:to-amber-500
               [&::-webkit-slider-thumb]:shadow-md [&::-webkit-slider-thumb]:shadow-black/50 [&::-webkit-slider-thumb]:cursor-pointer
@@ -75,15 +74,15 @@ export function Controls({ fullscreen, animating, speedMultiplier, controlsOpaci
               [&::-moz-range-thumb]:border-none [&::-moz-range-thumb]:cursor-pointer
               [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-white/10`}
           />
-          <span className={`${compact ? "text-[8px] w-[3ch]" : fullscreen ? "text-[9px] w-[3.5ch]" : isMobile ? "text-[9px] w-[3ch]" : "text-[11px] w-[4ch]"} text-white/60 font-mono tabular-nums text-center drop-shadow`}>
+          <span className={`${compact ? "text-[8px] w-[2.8ch]" : fullscreen ? "text-[9px] w-[3.5ch]" : isMobile ? "text-[9px] w-[3ch]" : "text-[11px] w-[4ch]"} text-white/60 font-mono tabular-nums text-center drop-shadow`}>
             {speedMultiplier.toFixed(1)}×
           </span>
-          <span className={`drop-shadow ${compact ? "text-[8px]" : fullscreen ? "text-[9px]" : "text-[11px]"} ${isMobile && !fullscreen ? "hidden" : "text-white/40"}`}>🐇</span>
+          {!compact && <span className={`drop-shadow ${fullscreen ? "text-[9px]" : "text-[11px]"} ${isMobile && !fullscreen ? "hidden" : "text-white/40"}`}>🐇</span>}
         </div>
         {fullscreen ? (
           <button type="button" aria-label={animating ? "Pausar animación" : "Reanudar animación"} onClick={onToggleAnim}
             className={`rounded-full font-bold transition-all duration-300 active:scale-90 hover:scale-105
-              w-7 h-7 flex items-center justify-center text-[11px] shadow-sm ${
+              w-7 h-7 text-[11px] flex items-center justify-center shadow-sm ${
               animating
                 ? "bg-gradient-to-b from-red-500 to-red-700 text-white border border-red-400/30"
                 : btnBase

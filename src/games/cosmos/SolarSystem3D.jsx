@@ -1657,14 +1657,20 @@ export function SolarSystem3D({
     <div className="absolute inset-0">
       <div ref={mountRef} className="absolute inset-0" />
 
-      <div className={`pointer-events-none absolute z-20 flex flex-col gap-1 ${isMobile ? "left-3 top-14" : "left-5 top-5"}`}>
-        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-slate-950/65 px-3 py-1.5 text-[9px] font-medium uppercase tracking-[0.15em] text-cyan-100/85 backdrop-blur-md sm:text-[10px]">
+      <div className={`pointer-events-none absolute z-20 flex flex-col gap-1 ${
+        fullscreen ? "left-2 top-2" : isMobile ? "left-3 top-14" : "left-5 top-5"
+      }`}>
+        <span className={`inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-slate-950/65 text-[9px] font-medium uppercase tracking-[0.15em] text-cyan-100/85 backdrop-blur-md sm:text-[10px] ${
+          fullscreen ? "px-2 py-1" : "px-3 py-1.5"
+        }`}>
           <span className={`h-1.5 w-1.5 rounded-full ${animating ? "animate-pulse bg-emerald-300" : "bg-amber-300"}`} />
           {animating ? "Modelo en movimiento" : "Modelo en pausa"}
         </span>
-        <span className="max-w-[13rem] rounded-lg bg-slate-950/55 px-2 py-1 text-[9px] text-white/55 backdrop-blur">
-          Texturas ilustrativas · escala radial logarítmica · tamaños no a escala
-        </span>
+        {!fullscreen && (
+          <span className="max-w-[13rem] rounded-lg bg-slate-950/55 px-2 py-1 text-[9px] text-white/55 backdrop-blur">
+            Texturas ilustrativas · escala radial logarítmica · tamaños no a escala
+          </span>
+        )}
       </div>
 
       <Controls
@@ -1683,9 +1689,11 @@ export function SolarSystem3D({
       />
 
       <div className={`pointer-events-none absolute left-2 right-2 z-30 sm:left-4 sm:right-auto sm:max-w-[min(90%,760px)] ${
-        fullscreen ? "bottom-2 sm:bottom-3" : "bottom-2 sm:bottom-4"
+        fullscreen ? "bottom-1.5 sm:bottom-2" : "bottom-2 sm:bottom-4"
       }`}>
-        <div className="flex min-w-0 items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/75 p-1.5 shadow-xl shadow-black/30 backdrop-blur-md">
+        <div className={`flex min-w-0 items-center gap-1.5 rounded-2xl border border-white/10 bg-slate-950/72 shadow-lg shadow-black/25 backdrop-blur-md ${
+          fullscreen ? "p-1 sm:p-1.5" : "p-1.5"
+        }`}>
           <button
             type="button"
             aria-label="Desplazar opciones hacia la izquierda"
@@ -1707,7 +1715,11 @@ export function SolarSystem3D({
                 type="button"
                 aria-pressed={layers[option.id]}
                 onClick={() => setLayer(option.id)}
-                className={`shrink-0 rounded-full border px-2.5 py-1.5 text-[10px] font-semibold transition sm:px-3 sm:text-xs ${
+                className={`shrink-0 rounded-full border font-semibold transition ${
+                  fullscreen
+                    ? "px-2 py-1 text-[9px] sm:px-2.5 sm:py-1.5 sm:text-[10px]"
+                    : "px-2.5 py-1.5 text-[10px] sm:px-3 sm:text-xs"
+                } ${
                   layers[option.id]
                     ? "border-cyan-200/30 bg-cyan-100/15 text-cyan-50"
                     : "border-white/10 bg-white/[0.03] text-white/50 hover:text-white/80"
@@ -1723,7 +1735,11 @@ export function SolarSystem3D({
                 setShowCatalog(false);
                 setShowLegend((visible) => !visible);
               }}
-              className="shrink-0 rounded-full border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/70 hover:bg-white/10 sm:px-3 sm:text-xs"
+              className={`shrink-0 rounded-full border border-white/10 font-semibold text-white/70 hover:bg-white/10 ${
+                fullscreen
+                  ? "px-2 py-1 text-[9px] sm:px-2.5 sm:py-1.5 sm:text-[10px]"
+                  : "px-2.5 py-1.5 text-[10px] sm:px-3 sm:text-xs"
+              }`}
             >
               Leyenda
             </button>
@@ -1734,7 +1750,11 @@ export function SolarSystem3D({
                 setShowLegend(false);
                 setShowCatalog((visible) => !visible);
               }}
-              className="shrink-0 rounded-full border border-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white/70 hover:bg-white/10 sm:px-3 sm:text-xs"
+              className={`shrink-0 rounded-full border border-white/10 font-semibold text-white/70 hover:bg-white/10 ${
+                fullscreen
+                  ? "px-2 py-1 text-[9px] sm:px-2.5 sm:py-1.5 sm:text-[10px]"
+                  : "px-2.5 py-1.5 text-[10px] sm:px-3 sm:text-xs"
+              }`}
             >
               Astros
             </button>
