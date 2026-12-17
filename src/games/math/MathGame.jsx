@@ -1,7 +1,9 @@
-import { useState, useContext } from "react";
+import { lazy, Suspense, useState, useContext } from "react";
 import { MathPlay } from "./MathPlay";
 import { LevelBackground } from "../../components/LevelBackground";
 import { AppContext } from "../../context/AppContext";
+
+const MathAmbient3D = lazy(() => import("./MathAmbient3D"));
 
 const LEVELS = [
   {
@@ -77,6 +79,9 @@ export function MathGame() {
   return (
     <>
       <LevelBackground level={level} />
+      <Suspense fallback={null}>
+        <MathAmbient3D level={level || "menu"} />
+      </Suspense>
       {level && mode ? (
         <MathPlay
           level={level}

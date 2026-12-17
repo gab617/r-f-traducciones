@@ -1,5 +1,7 @@
 /* eslint-disable react/prop-types */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+
+const AventuraAmbient3D = lazy(() => import("../AventuraAmbient3D.jsx"));
 
 const MODES = [
   {
@@ -47,7 +49,10 @@ function GameSetup({ maps, currentMapId, onStart }) {
   const [selStyle, setSelStyle] = useState(null);
 
   return (
-    <div className="max-w-md mx-auto px-4 pt-5 pb-3">
+    <div className="relative max-w-md mx-auto px-4 pt-5 pb-3">
+      <Suspense fallback={null}>
+        <AventuraAmbient3D variant="setup" className="fixed inset-0 -z-[5] opacity-60" />
+      </Suspense>
       <div className="text-center mb-4">
         <h1 className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 to-teal-400">
           🗺️ Aventura

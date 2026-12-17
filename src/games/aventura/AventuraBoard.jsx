@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useAventura } from "./hooks/useAventura.js";
 import { Celebration } from "../../components/Celebration";
 import BoardSVG from "./components/BoardSVG.jsx";
@@ -10,6 +10,8 @@ import GameSetup from "./components/GameSetup.jsx";
 import ResetMenu from "./components/ResetMenu.jsx";
 import VictoryScreen from "./components/VictoryScreen.jsx";
 import "./aventura.css";
+
+const AventuraAmbient3D = lazy(() => import("./AventuraAmbient3D.jsx"));
 
 const GRID = `linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px)`;
 
@@ -78,6 +80,9 @@ export function AventuraBoard() {
           WebkitTapHighlightColor: "transparent",
         }}
       >
+        <Suspense fallback={null}>
+          <AventuraAmbient3D variant={map.id} className="absolute inset-0 z-0 opacity-70" />
+        </Suspense>
         <div className="absolute inset-x-0 top-14 bottom-0">
           <BoardSVG
             map={map}
