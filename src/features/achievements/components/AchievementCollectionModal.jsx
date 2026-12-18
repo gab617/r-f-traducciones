@@ -63,7 +63,7 @@ export function AchievementCollectionModal({ user, achievements = [], onClose })
               id="achievement-collection-title"
               className="mt-1 truncate text-xl font-extrabold text-white"
             >
-              🏅 {user.user_handle}
+              🏅 {user.user_handle || user.user}
             </h2>
             <p className="mt-1 text-xs text-white/55">
               {achievements.length}{" "}

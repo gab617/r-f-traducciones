@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import {
   createGoogleProfile,
   fetchGoogleProfile,
-  login as loginService,
   signInWithGoogle as signInWithGoogleService,
   signOutGoogle,
 } from "../services/authService";
@@ -22,27 +21,18 @@ export function useAuth() {
   const [authError, setAuthError] = useState("");
 
   useEffect(() => {
-    const restoreLegacyUser = () => {
-      const saved = localStorage.getItem("user");
-      if (!saved) return;
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.auth_provider === "google") {
-          localStorage.setItem("user", JSON.stringify(GUEST_USER));
-          return;
-        }
-        setUser(parsed);
-        setPoints(parsed.points ?? 0);
-        setRacha(parsed.best_racha ?? 0);
-        setPointsMath(parsed.points_math ?? 0);
-        setRachaMath(parsed.best_racha_math ?? 0);
-      } catch {
-        localStorage.removeItem("user");
-      }
+    const resetToGuestSession = () => {
+      // Old Express sessions are no longer restored; their server-side data stays untouched.
+      localStorage.setItem("user", JSON.stringify(GUEST_USER));
+      setUser(GUEST_USER);
+      setPoints(0);
+      setRacha(0);
+      setPointsMath(0);
+      setRachaMath(0);
     };
 
     if (!isSupabaseConfigured) {
-      restoreLegacyUser();
+      resetToGuestSession();
       setAuthLoading(false);
       return undefined;
     }
@@ -57,7 +47,7 @@ export function useAuth() {
       const currentUser = data?.session?.user ?? null;
       setSupabaseUser(currentUser);
       if (!currentUser) {
-        restoreLegacyUser();
+        resetToGuestSession();
         setAuthLoading(false);
       }
     };
@@ -156,13 +146,6 @@ export function useAuth() {
     setAuthLoading(false);
   }, [supabaseUser]);
 
-  const loginWithData = useCallback(async (dataToSend) => {
-    const data = await loginService(dataToSend);
-    localStorage.setItem("user", JSON.stringify(data));
-    defUser(data);
-    return data;
-  }, [defUser]);
-
   const completeGoogleProfile = useCallback(async (profileData) => {
     if (!supabaseUser) throw new Error("No hay una cuenta Google activa.");
     setAuthError("");
@@ -202,7 +185,7 @@ export function useAuth() {
   return {
     user, points, racha, pointsMath, rachaMath,
     setPoints, setRacha, setPointsMath, setRachaMath,
-    defUser, closeUser, loginWithData, updateUserOnSave,
+    defUser, closeUser, updateUserOnSave,
     pendingGoogleUser, authLoading, authError, isSupabaseConfigured,
     signInWithGoogle, completeGoogleProfile,
   };

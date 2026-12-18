@@ -3,11 +3,12 @@ import { Suspense, lazy, useCallback, useContext, useMemo, useState } from "reac
 import { Link, useNavigate } from "react-router-dom";
 import { LoaderHamster } from "../../components/LoaderHamster";
 import { AppContext } from "../../context/AppContext";
-import { register } from "../../services/authService";
 import { GAMES } from "../../games/registry";
 import { RankingAchievementList } from "../../features/achievements/components/RankingAchievementList";
 import { AchievementCollectionModal } from "../../features/achievements/components/AchievementCollectionModal";
+import { ProfileAchievements } from "../../features/achievements/components/ProfileAchievements";
 import { usePublicAchievementShowcase } from "../../features/achievements/hooks/usePublicAchievementShowcase";
+import { ExpressHonoraryMentions } from "../../features/ranking/components/ExpressHonoraryMentions";
 
 const HomeHero3D = lazy(() => import("./HomeHero3D"));
 
@@ -51,11 +52,10 @@ function StatPill({ icon, label }) {
   );
 }
 
-function Ranking({ users, loading, currentUser }) {
+function Ranking({ users, loading, currentUser, achievementsByHandle }) {
   const [tab, setTab] = useState("global");
   const [showRacha, setShowRacha] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
-  const { achievementsByHandle } = usePublicAchievementShowcase();
   const closeAchievementModal = useCallback(() => setSelectedUser(null), []);
 
   const currentTab = TABS.find((t) => t.id === tab);
@@ -63,25 +63,32 @@ function Ranking({ users, loading, currentUser }) {
   const sorted = useMemo(() => {
     if (!users || !currentTab) return [];
     const metric = showRacha ? currentTab.rachaFn : currentTab.pointsFn;
-    return [...users].sort((a, b) => metric(b) - metric(a));
+    return [...users]
+      .filter((user) => currentTab.pointsFn(user) > 0)
+      .sort((a, b) => metric(b) - metric(a));
   }, [users, currentTab, showRacha]);
 
   if (loading) return null;
 
   const top3 = sorted.slice(0, 3);
-  const rest = sorted.slice(3, 8);
+  const rest = sorted.slice(3);
   const metric = showRacha ? currentTab.rachaFn : currentTab.pointsFn;
   const metricLabel = showRacha ? "racha" : "pts";
   const myHandle = currentUser?.user_handle || currentUser?.user;
-  const currentHandle = myHandle?.toLowerCase();
+  const currentHandle = myHandle?.trim().toLocaleLowerCase();
   const isCurrentUser = (rankedUser) => {
-    if (!currentHandle || currentUser?.user === "guest") return false;
-    const sameHandle = rankedUser.user_handle?.toLowerCase() === currentHandle;
+    if (!currentHandle || currentUser?.auth_provider !== "google") return false;
+    const sameHandle = rankedUser.user_handle?.trim().toLocaleLowerCase() === currentHandle;
     const sameProvider = currentUser?.auth_provider === "google"
       ? rankedUser.auth_provider === "google"
       : rankedUser.auth_provider !== "google";
     return sameHandle && sameProvider;
   };
+  const currentUserRankIndex = sorted.findIndex(isCurrentUser);
+  const currentRankedUser = currentUserRankIndex >= 0
+    ? sorted[currentUserRankIndex]
+    : null;
+  const showPinnedCurrentUser = currentUserRankIndex >= 8;
   const getAchievements = (rankedUser) => {
     if (rankedUser.auth_provider !== "google") return [];
     const handle = rankedUser.user_handle?.trim().toLocaleLowerCase();
@@ -98,7 +105,7 @@ function Ranking({ users, loading, currentUser }) {
         </p>
         <h2 className="mt-1 text-xl font-bold text-white">🏆 Ranking</h2>
         <p className="mt-1 text-xs text-white/45">
-          Mirá quién va ganando en cada juego.
+          Nuevo ranking para las cuentas conectadas con Google.
         </p>
       </div>
 
@@ -200,9 +207,33 @@ function Ranking({ users, loading, currentUser }) {
 
       {/* Rest of list */}
       {rest.length > 0 && (
-        <div className="space-y-1">
+        <div
+          role="region"
+          aria-label={`Jugadores restantes del ranking de ${currentTab.title}`}
+          tabIndex={0}
+          className="max-h-[18rem] space-y-1 overflow-y-auto overscroll-contain pr-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300/70"
+        >
+          {showPinnedCurrentUser && currentRankedUser && (
+            <button
+              type="button"
+              onClick={() => setSelectedUser(currentRankedUser)}
+              aria-label={`Tu puesto actual: número ${currentUserRankIndex + 1}`}
+              className="sticky top-0 z-10 flex w-full items-center justify-between rounded-lg border border-cyan-300/30 bg-slate-900 px-3 py-2 text-left shadow-md shadow-black/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300"
+            >
+              <span className="min-w-0 truncate text-xs font-bold text-cyan-100">
+                Tu posición · #{currentUserRankIndex + 1}
+                <span className="ml-1.5 font-medium text-cyan-100/70">
+                  {currentRankedUser.user_handle}
+                </span>
+              </span>
+              <span className="ml-3 shrink-0 text-xs font-bold text-yellow-300">
+                {metric(currentRankedUser)} {metricLabel}
+              </span>
+            </button>
+          )}
           {rest.map((u, idx) => {
             const rank = idx + 4;
+            if (showPinnedCurrentUser && isCurrentUser(u)) return null;
             const isMe = isCurrentUser(u);
             return (
               <button
@@ -256,97 +287,6 @@ function Ranking({ users, loading, currentUser }) {
         onClose={closeAchievementModal}
       />
     </>
-  );
-}
-
-function LoginForm({ onToggle }) {
-  const { loginWithData } = useContext(AppContext);
-  const [form, setForm] = useState({ user_handle: "", password: "" });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const navigate = useNavigate();
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.user_handle || !form.password) {
-      setError("Completá tu usuario y contraseña para entrar.");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    try {
-      await loginWithData(form);
-      navigate("/categorias");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold text-white/60">
-          Usuario
-        </label>
-        <input
-          name="user_handle"
-          value={form.user_handle}
-          onChange={(e) => setForm({ ...form, user_handle: e.target.value })}
-          type="text"
-          placeholder="Tu nombre de jugador"
-          autoComplete="username"
-          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold text-white/60">
-          Contraseña
-        </label>
-        <div className="relative">
-          <input
-            name="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            type={showPass ? "text" : "password"}
-            placeholder="Tu contraseña"
-            autoComplete="current-password"
-            className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 pr-16 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPass((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[11px] font-semibold text-white/55 hover:text-white"
-          >
-            {showPass ? "Ocultar" : "Ver"}
-          </button>
-        </div>
-      </div>
-      {error && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
-      >
-        {loading ? "Ingresando..." : "Entrar a jugar"}
-      </button>
-      <p className="pt-1 text-center text-xs text-white/55">
-        ¿No tenés cuenta?{" "}
-        <button
-          type="button"
-          onClick={onToggle}
-          className="font-semibold text-yellow-300 hover:underline"
-        >
-          Creala acá
-        </button>
-      </p>
-    </form>
   );
 }
 
@@ -469,135 +409,6 @@ function GoogleProfileForm() {
   );
 }
 
-function RegisterForm({ onToggle }) {
-  const { defUser } = useContext(AppContext);
-  const [form, setForm] = useState({
-    name_user: "",
-    user_handle: "",
-    password: "",
-    passwordR: "",
-  });
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const navigate = useNavigate();
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.name_user || !form.user_handle || !form.password || !form.passwordR) {
-      setError("Completá todos los campos para crear tu perfil.");
-      return;
-    }
-    if (form.password !== form.passwordR) {
-      setError("Las contraseñas no coinciden.");
-      return;
-    }
-    setLoading(true);
-    setError("");
-    try {
-      const data = await register(form);
-      localStorage.setItem("user", JSON.stringify(data));
-      defUser(data);
-      navigate("/categorias");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold text-white/60">
-          Tu nombre
-        </label>
-        <input
-          name="name_user"
-          value={form.name_user}
-          onChange={(e) => setForm({ ...form, name_user: e.target.value })}
-          type="text"
-          placeholder="Cómo te llamás"
-          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold text-white/60">
-          Usuario
-        </label>
-        <input
-          name="user_handle"
-          value={form.user_handle}
-          onChange={(e) => setForm({ ...form, user_handle: e.target.value })}
-          type="text"
-          placeholder="Tu nick de jugador"
-          autoComplete="username"
-          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
-        />
-      </div>
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold text-white/60">
-          Contraseña
-        </label>
-        <div className="relative">
-          <input
-            name="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            type={showPass ? "text" : "password"}
-            placeholder="Creá una contraseña"
-            autoComplete="new-password"
-            className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 pr-16 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPass((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-[11px] font-semibold text-white/55 hover:text-white"
-          >
-            {showPass ? "Ocultar" : "Ver"}
-          </button>
-        </div>
-      </div>
-      <div>
-        <label className="mb-1 block text-[11px] font-semibold text-white/60">
-          Repetir contraseña
-        </label>
-        <input
-          name="passwordR"
-          value={form.passwordR}
-          onChange={(e) => setForm({ ...form, passwordR: e.target.value })}
-          type={showPass ? "text" : "password"}
-          placeholder="Repetí tu contraseña"
-          autoComplete="new-password"
-          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
-        />
-      </div>
-      {error && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
-      >
-        {loading ? "Creando perfil..." : "Crear mi perfil"}
-      </button>
-      <p className="pt-1 text-center text-xs text-white/55">
-        ¿Ya tenés cuenta?{" "}
-        <button
-          type="button"
-          onClick={onToggle}
-          className="font-semibold text-yellow-300 hover:underline"
-        >
-          Ingresá
-        </button>
-      </p>
-    </form>
-  );
-}
-
 function ScoreCard({ icon, title, pointsValue, streakValue, pointsLabel, streakLabel, accentClass, streakIcon }) {
   return (
     <div className="rounded-xl bg-white/5 p-3">
@@ -622,7 +433,7 @@ function ScoreCard({ icon, title, pointsValue, streakValue, pointsLabel, streakL
   );
 }
 
-function ProfileCard() {
+function ProfileCard({ achievements }) {
   const {
     user,
     closeUser,
@@ -721,6 +532,8 @@ function ProfileCard() {
         </div>
       </div>
 
+      <ProfileAchievements user={user} achievements={achievements} />
+
       <div className="space-y-2">
         <Link to="/categorias" className="block">
           <button className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-110 active:scale-[0.98]">
@@ -777,21 +590,28 @@ function GameCard({ game, featured }) {
 }
 
 export function Home() {
-  const [isLogin, setIsLogin] = useState(true);
   const {
     loading,
     authLoading,
     authError,
     user,
     users,
-    conectBD,
     rankingAvailable,
+    isSupabaseConfigured,
     pendingGoogleUser,
     closeUser,
   } = useContext(AppContext);
   const navigate = useNavigate();
+  const { achievementsByHandle } = usePublicAchievementShowcase({
+    enabled: rankingAvailable || user?.auth_provider === "google",
+  });
 
   const isGuest = user?.user === "guest";
+  const profileHandle = user?.user_handle || user?.user;
+  const profileAchievements =
+    user?.auth_provider === "google" && profileHandle
+      ? achievementsByHandle[profileHandle.trim().toLocaleLowerCase()] || []
+      : [];
 
   const scrollToGames = () => {
     document.getElementById("juegos")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -834,12 +654,12 @@ export function Home() {
               Explorar juegos
               <span aria-hidden="true" className="text-base">↓</span>
             </button>
-            {isGuest && conectBD && (
+            {isGuest && isSupabaseConfigured && (
               <button
                 onClick={() => document.getElementById("acceso")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                 className="inline-flex items-center justify-center rounded-2xl border border-white/20 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white/90 backdrop-blur-sm transition hover:bg-white/10 active:scale-[0.98]"
               >
-                Guardar mis puntos
+                Entrar con Google
               </button>
             )}
           </div>
@@ -876,7 +696,7 @@ export function Home() {
                 {isGuest
                   ? pendingGoogleUser
                     ? "Tu cuenta Google ya está conectada. Completá estos datos para crear tu perfil."
-                    : "Creá tu perfil para guardar puntos, rachas y aparecer en el ranking."
+                    : "Ingresá con Google para guardar tus puntos, rachas y aparecer en el ranking."
                   : "Mirá tus puntos y rachas, y seguí sumando."}
               </p>
             </div>
@@ -888,41 +708,16 @@ export function Home() {
             <div className={`grid grid-cols-1 gap-4 lg:gap-6 ${rankingAvailable ? "lg:grid-cols-2" : ""}`}>
               {isGuest ? (
                 <div className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-indigo-950/80 via-blue-950/70 to-slate-950/60 p-5 shadow-xl shadow-blue-900/20">
-                  {!pendingGoogleUser && <div className="mb-5 flex items-center gap-2">
-                    <button
-                      onClick={() => setIsLogin(true)}
-                      className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-                        isLogin
-                          ? "bg-white text-gray-900 shadow"
-                          : "text-white/55 hover:text-white"
-                      }`}
-                    >
-                      Ingresar
-                    </button>
-                    <button
-                      onClick={() => setIsLogin(false)}
-                      className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
-                        !isLogin
-                          ? "bg-white text-gray-900 shadow"
-                          : "text-white/55 hover:text-white"
-                      }`}
-                    >
-                      Crear cuenta
-                    </button>
-                  </div>}
-
                   <div className="mb-4">
                     <h3 className="text-lg font-bold text-white">
                       {pendingGoogleUser
                         ? "Un último paso"
-                        : isLogin ? "¡Hola de nuevo!" : "Creá tu perfil de jugador"}
+                        : "Empezá con Google"}
                     </h3>
                     <p className="mt-1 text-xs text-white/50">
                       {pendingGoogleUser
                         ? "Este nick será visible en el ranking público."
-                        : isLogin
-                        ? "Ingresá para seguir sumando puntos."
-                        : "Guardá tus puntos y aparecé en el ranking."}
+                        : "Usá tu cuenta Google para guardar tus puntos y rachas."}
                     </p>
                   </div>
 
@@ -939,19 +734,7 @@ export function Home() {
                       <GoogleProfileForm />
                     )
                   ) : (
-                    <>
-                      <GoogleSignInButton />
-                      <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-wider text-white/35">
-                        <span className="h-px flex-1 bg-white/10" />
-                        o usar cuenta de Express
-                        <span className="h-px flex-1 bg-white/10" />
-                      </div>
-                      {isLogin ? (
-                        <LoginForm onToggle={() => setIsLogin(false)} />
-                      ) : (
-                        <RegisterForm onToggle={() => setIsLogin(true)} />
-                      )}
-                    </>
+                    <GoogleSignInButton />
                   )}
 
                   {!pendingGoogleUser && <div className="mt-4 border-t border-white/10 pt-4">
@@ -964,10 +747,17 @@ export function Home() {
                   </div>}
                 </div>
               ) : (
-                <ProfileCard />
+                <ProfileCard achievements={profileAchievements} />
               )}
 
-              {rankingAvailable && <Ranking users={users} loading={false} currentUser={user} />}
+              {rankingAvailable && (
+                <Ranking
+                  users={users}
+                  loading={false}
+                  currentUser={user}
+                  achievementsByHandle={achievementsByHandle}
+                />
+              )}
             </div>
           </section>
         )}
@@ -1002,6 +792,7 @@ export function Home() {
           <p className="text-xs text-white/35">
             Hecho para aprender jugando · Rengav Studio
           </p>
+          <ExpressHonoraryMentions />
         </footer>
       </div>
     </div>

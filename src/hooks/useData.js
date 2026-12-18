@@ -1,20 +1,17 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { fetchWordsData } from "../services/dataService";
-import { fetchGoogleUsers, fetchLegacyUsers } from "../services/userService";
+import { fetchGoogleUsers } from "../services/userService";
 
 export function useData() {
   const [data, setData] = useState({});
   const [staticData, setStaticData] = useState({});
   const [loading, setLoading] = useState(true);
-  const [legacyUsers, setLegacyUsers] = useState([]);
   const [googleUsers, setGoogleUsers] = useState([]);
-  const [conectBD, setConectBD] = useState(false);
   const [rankingAvailable, setRankingAvailable] = useState(false);
 
   const users = useMemo(
-    () => [...legacyUsers, ...googleUsers]
-      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0)),
-    [legacyUsers, googleUsers]
+    () => [...googleUsers].sort((a, b) => (b.points ?? 0) - (a.points ?? 0)),
+    [googleUsers]
   );
 
   useEffect(() => {
@@ -28,31 +25,16 @@ export function useData() {
   }, []);
 
   const refreshUsers = useCallback(async () => {
-    const [legacyResult, googleResult] = await Promise.allSettled([
-      fetchLegacyUsers(),
-      fetchGoogleUsers(),
-    ]);
-
-    const legacyAvailable = legacyResult.status === "fulfilled";
-    const googleAvailable = googleResult.status === "fulfilled"
-      && googleResult.value.configured;
-
-    if (legacyAvailable) {
-      setLegacyUsers(
-        legacyResult.value.map((user) => ({ ...user, auth_provider: "legacy" }))
-      );
-    } else {
-      console.error("No se pudo cargar el ranking de Express:", legacyResult.reason);
+    try {
+      const googleResult = await fetchGoogleUsers();
+      const googleAvailable = googleResult.configured;
+      setGoogleUsers(googleAvailable ? googleResult.users : []);
+      setRankingAvailable(googleAvailable);
+    } catch (error) {
+      setGoogleUsers([]);
+      setRankingAvailable(false);
+      console.error("No se pudo cargar el ranking de Supabase:", error);
     }
-
-    if (googleAvailable) {
-      setGoogleUsers(googleResult.value.users);
-    } else if (googleResult.status === "rejected") {
-      console.error("No se pudo cargar el ranking de Supabase:", googleResult.reason);
-    }
-
-    setConectBD(legacyAvailable);
-    setRankingAvailable(legacyAvailable || googleAvailable);
   }, []);
 
   useEffect(() => {
@@ -60,8 +42,10 @@ export function useData() {
   }, [refreshUsers]);
 
   const updateUserScore = useCallback((userHandle, scoreUpdates) => {
-    setLegacyUsers((prev) => prev.map((user) =>
-      user.user_handle === userHandle ? { ...user, ...scoreUpdates } : user
+    setGoogleUsers((prev) => prev.map((user) =>
+      user.user_handle?.toLocaleLowerCase() === userHandle?.toLocaleLowerCase()
+        ? { ...user, ...scoreUpdates }
+        : user
     ));
   }, []);
 
@@ -70,7 +54,6 @@ export function useData() {
     staticData,
     loading,
     users,
-    conectBD,
     rankingAvailable,
     refreshUsers,
     updateUserScore,

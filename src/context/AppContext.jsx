@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useMemo, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
 import { useData } from "../hooks/useData";
 import { useGame } from "../hooks/useGame";
@@ -14,27 +14,11 @@ export function AppProvider({ children }) {
     staticData,
     loading,
     users,
-    conectBD,
     rankingAvailable,
     refreshUsers,
     updateUserScore,
   } = useData();
   const { setPoints, setRacha, setPointsMath, setRachaMath } = auth;
-
-  useEffect(() => {
-    if (!users || !auth.user) return;
-    if (auth.user.auth_provider === "google") return;
-    const username = auth.user.user_handle || auth.user.user;
-    if (!username || username === "guest") return;
-    const match = users.find((user) =>
-      user.user_handle === username && user.auth_provider !== "google"
-    );
-    if (!match) return;
-    setPoints(match.points);
-    setRacha(match.best_racha ?? 0);
-    setPointsMath(match.points_math ?? 0);
-    setRachaMath(match.best_racha_math ?? 0);
-  }, [users, auth.user, setPoints, setRacha, setPointsMath, setRachaMath]);
 
   const [mathSessionPoints, setMathSessionPoints] = useState(0);
   const [mathRachaSession, setMathRachaSession] = useState(0);
@@ -59,7 +43,6 @@ export function AppProvider({ children }) {
   const value = useMemo(
     () => ({
       loading,
-      conectBD,
       rankingAvailable,
       user: auth.user,
       users,
@@ -69,7 +52,6 @@ export function AppProvider({ children }) {
       authError: auth.authError,
       isSupabaseConfigured: auth.isSupabaseConfigured,
       pendingGoogleUser: auth.pendingGoogleUser,
-      defUser: auth.defUser,
       closeUser,
       points: auth.points,
       pointsMath: auth.pointsMath,
@@ -106,15 +88,14 @@ export function AppProvider({ children }) {
       reloadPoints: game.reloadPoints,
       refreshUsers,
       updateUserScore,
-      loginWithData: auth.loginWithData,
       signInWithGoogle: auth.signInWithGoogle,
       completeGoogleProfile: auth.completeGoogleProfile,
     }),
     [
-      loading, conectBD, rankingAvailable, auth.user, auth.racha, auth.rachaMath,
+      loading, rankingAvailable, auth.user, auth.racha, auth.rachaMath,
       auth.authLoading, auth.authError, auth.isSupabaseConfigured, auth.pendingGoogleUser,
-      auth.defUser, auth.points, auth.pointsMath,
-      setPoints, setPointsMath, setRachaMath, auth.loginWithData,
+      auth.points, auth.pointsMath,
+      setPoints, setPointsMath, setRachaMath,
       auth.signInWithGoogle, auth.completeGoogleProfile,
       closeUser, users, refreshUsers, updateUserScore,
       mathSessionPoints, mathRachaSession, setMathSessionPoints, setMathRachaSession,

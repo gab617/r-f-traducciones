@@ -7,8 +7,8 @@ in `supabase/migrations/202612180001_achievements.sql`.
 ## Scope and decisions
 
 - Supabase Auth users (Google) receive persistent achievements first.
-- Existing Express/MySQL users remain in the ranking without achievement badges
-  until their accounts are migrated or safely linked.
+- Express/MySQL accounts and scores remain in the legacy backend but are excluded
+  from the active ranking; their former top three are shown as honorary mentions.
 - The ranking may publicly show unlocked badge metadata beside a user's handle.
 - The base achievement/progress/event tables remain protected by RLS. The public
   showcase view is an explicit whitelist: handle, badge display metadata, and
@@ -61,6 +61,7 @@ src/features/achievements/
     AchievementCollectionModal.jsx
     AchievementMark.jsx
     AchievementUnlockNotice.jsx
+    ProfileAchievements.jsx
     RankingAchievementList.jsx
   hooks/
     useAchievements.js
@@ -83,7 +84,14 @@ game event adapters and unlock notifications are still future work. Category
 badges show their completion count; milestones remain one-time achievements.
 Ranking rows show achievement icons only, and selecting a player opens a modal
 with the complete collection, descriptions, rarity, first-unlocked date, and
-per-category completion counts.
+per-category completion counts. The signed-in profile reuses the same collection
+modal from its own "Mis estandartes" panel. The active ranking and sign-in flow
+use Google/Supabase only. Express accounts and scores are left intact in the
+legacy backend, while the top three Express ranking records are preserved in
+the frontend as non-competitive honorary mentions. Ranking entries require a
+positive score in the selected subject; the remaining entries scroll inside a
+fixed-height list, with the signed-in player's position pinned when below the
+initial top eight.
 
 The catalog stores `asset_key`, not image bytes or arbitrary URLs. Local banner
 art is resolved through `assets/manifest.js`, with the catalog emoji as a
