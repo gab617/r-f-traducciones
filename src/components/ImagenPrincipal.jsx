@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import { Loader } from "./Loader";
 import { normalizeImageUrl } from "../services/api";
+import { AchievementUnlockNotice } from "../features/achievements/components/AchievementUnlockNotice";
 
 const LOAD_TIMEOUT = 10000;
 
@@ -10,6 +11,9 @@ export default function ImagenPrincipal({
   objetoPrincipal,
   onRestart,
   categoryReward,
+  achievementStatus,
+  newlyUnlockedAchievementCodes,
+  achievementTimesEarned,
 }) {
   const [loading, setLoading] = useState(false);
   const [imgKey, setImgKey] = useState(0);
@@ -66,28 +70,12 @@ export default function ImagenPrincipal({
             <h2 className="text-lg sm:text-2xl font-extrabold text-white">
               ¡Categoría completada!
             </h2>
-            <div
-              className="flex max-w-full items-center gap-2 rounded-xl border border-yellow-200/20 bg-black/20 px-3 py-1.5 text-left"
-              aria-live="polite"
-            >
-              <span
-                className="reward-badge-icon text-2xl sm:text-3xl"
-                aria-hidden="true"
-              >
-                {categoryReward?.icon || "⭐"}
-              </span>
-              <div className="min-w-0">
-                <p className="text-[9px] font-bold uppercase tracking-wider text-amber-200/80">
-                  Insignia desbloqueada
-                </p>
-                <p className="truncate text-xs sm:text-sm font-extrabold text-white">
-                  {categoryReward?.title || "Explorador de vocabulario"}
-                </p>
-                <p className="text-[9px] sm:text-[10px] text-white/70">
-                  {categoryReward?.description || "¡Una categoría más conquistada!"}
-                </p>
-              </div>
-            </div>
+            <AchievementUnlockNotice
+              achievement={categoryReward}
+              status={achievementStatus}
+              newlyUnlockedCodes={newlyUnlockedAchievementCodes}
+              timesEarned={achievementTimesEarned}
+            />
             <button
               type="button"
               onClick={onRestart}

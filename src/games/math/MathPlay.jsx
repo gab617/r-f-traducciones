@@ -144,7 +144,7 @@ export function MathPlay({
     setPointsMath(newTotal);
     setRachaMath((prev) => (deltaRacha > prev ? deltaRacha : prev));
 
-    if (onLocalUserUpdate && userHandle) {
+    if (u.auth_provider !== "google" && onLocalUserUpdate && userHandle) {
       onLocalUserUpdate(userHandle, {
         points_math: newTotal,
         best_racha_math: newBestRacha,
@@ -157,7 +157,7 @@ export function MathPlay({
         lastSavedPointsRef.current = sessionPointsRef.current;
         if (onSaveRefreshUsers) onSaveRefreshUsers();
       })
-      .catch(() => {});
+      .catch((error) => console.error("No se pudo guardar el progreso de Matemáticas:", error));
   }, [setPointsMath, setRachaMath, onSaveRefreshUsers, mathUserData, onLocalUserUpdate, userHandle]);
 
   const saveNow = useCallback(() => {
@@ -358,6 +358,12 @@ export function MathPlay({
     lastSavedPointsRef.current = sp;
 
     const mathU = { ...u, points_math: pointsMathRef.current, best_racha_math: rachaMathRef.current };
+
+    if (u.auth_provider === "google") {
+      uploadPointsMath(mathU, Math.max(deltaPuntos, 0), mr)
+        .catch((error) => console.error("No se pudo guardar el progreso de Matemáticas:", error));
+      return;
+    }
 
     fetch(`${import.meta.env.VITE_URL_API}/db/upl-points-math`, {
       method: "PUT",

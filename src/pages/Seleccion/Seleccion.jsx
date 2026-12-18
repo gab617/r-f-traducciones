@@ -35,6 +35,7 @@ export default function Seleccion() {
     handleClickVerificar, reloadCategoria, handleClickVolverCategs,
     keyActual, handleImagePrincClick, objetoPrincipal,
     dataActual, ingTxts, resueltosObj, rachaSession,
+    categoryAchievementNotice,
   } = useContext(AppContext);
 
   const totalItems = dataActual?.length || 0;
@@ -208,6 +209,21 @@ export default function Seleccion() {
             objetoPrincipal={objetoPrincipal}
             onRestart={reload}
             categoryReward={getCategoryReward(keyActual)}
+            achievementStatus={
+              categoryAchievementNotice?.categoryKey === keyActual
+                ? categoryAchievementNotice.status
+                : null
+            }
+            newlyUnlockedAchievementCodes={
+              categoryAchievementNotice?.categoryKey === keyActual
+                ? categoryAchievementNotice.newlyUnlockedCodes
+                : []
+            }
+            achievementTimesEarned={
+              categoryAchievementNotice?.categoryKey === keyActual
+                ? categoryAchievementNotice.timesEarned
+                : null
+            }
           />
         )}
         {dataActual && objetoPrincipal?.id !== 0 && (

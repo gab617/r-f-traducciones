@@ -1,13 +1,21 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { fetchWordsData } from "../services/dataService";
-import { fetchUsers } from "../services/userService";
+import { fetchGoogleUsers, fetchLegacyUsers } from "../services/userService";
 
 export function useData() {
   const [data, setData] = useState({});
   const [staticData, setStaticData] = useState({});
   const [loading, setLoading] = useState(true);
-  const [users, setUsers] = useState();
+  const [legacyUsers, setLegacyUsers] = useState([]);
+  const [googleUsers, setGoogleUsers] = useState([]);
   const [conectBD, setConectBD] = useState(false);
+  const [rankingAvailable, setRankingAvailable] = useState(false);
+
+  const users = useMemo(
+    () => [...legacyUsers, ...googleUsers]
+      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0)),
+    [legacyUsers, googleUsers]
+  );
 
   useEffect(() => {
     fetchWordsData()
@@ -19,28 +27,52 @@ export function useData() {
       .finally(() => setLoading(false));
   }, []);
 
-  const refreshUsers = useCallback(() => {
-    fetchUsers()
-      .then((users) => {
-        setUsers(users.sort((a, b) => b.points - a.points));
-        setConectBD(true);
-      })
-      .catch(console.error);
+  const refreshUsers = useCallback(async () => {
+    const [legacyResult, googleResult] = await Promise.allSettled([
+      fetchLegacyUsers(),
+      fetchGoogleUsers(),
+    ]);
+
+    const legacyAvailable = legacyResult.status === "fulfilled";
+    const googleAvailable = googleResult.status === "fulfilled"
+      && googleResult.value.configured;
+
+    if (legacyAvailable) {
+      setLegacyUsers(
+        legacyResult.value.map((user) => ({ ...user, auth_provider: "legacy" }))
+      );
+    } else {
+      console.error("No se pudo cargar el ranking de Express:", legacyResult.reason);
+    }
+
+    if (googleAvailable) {
+      setGoogleUsers(googleResult.value.users);
+    } else if (googleResult.status === "rejected") {
+      console.error("No se pudo cargar el ranking de Supabase:", googleResult.reason);
+    }
+
+    setConectBD(legacyAvailable);
+    setRankingAvailable(legacyAvailable || googleAvailable);
   }, []);
 
   useEffect(() => {
-    if (Object.keys(data).length === 0) return;
     refreshUsers();
-  }, [data, refreshUsers]);
+  }, [refreshUsers]);
 
   const updateUserScore = useCallback((userHandle, scoreUpdates) => {
-    setUsers((prev) => {
-      if (!prev) return prev;
-      return prev.map((u) =>
-        u.user_handle === userHandle ? { ...u, ...scoreUpdates } : u
-      );
-    });
+    setLegacyUsers((prev) => prev.map((user) =>
+      user.user_handle === userHandle ? { ...user, ...scoreUpdates } : user
+    ));
   }, []);
 
-  return { data, staticData, loading, users, conectBD, refreshUsers, updateUserScore };
+  return {
+    data,
+    staticData,
+    loading,
+    users,
+    conectBD,
+    rankingAvailable,
+    refreshUsers,
+    updateUserScore,
+  };
 }

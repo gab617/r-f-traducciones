@@ -1,10 +1,13 @@
 ﻿/* eslint-disable react/prop-types */
-import { Suspense, lazy, useContext, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useContext, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LoaderHamster } from "../../components/LoaderHamster";
 import { AppContext } from "../../context/AppContext";
 import { register } from "../../services/authService";
 import { GAMES } from "../../games/registry";
+import { RankingAchievementList } from "../../features/achievements/components/RankingAchievementList";
+import { AchievementCollectionModal } from "../../features/achievements/components/AchievementCollectionModal";
+import { usePublicAchievementShowcase } from "../../features/achievements/hooks/usePublicAchievementShowcase";
 
 const HomeHero3D = lazy(() => import("./HomeHero3D"));
 
@@ -51,6 +54,9 @@ function StatPill({ icon, label }) {
 function Ranking({ users, loading, currentUser }) {
   const [tab, setTab] = useState("global");
   const [showRacha, setShowRacha] = useState(false);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const { achievementsByHandle } = usePublicAchievementShowcase();
+  const closeAchievementModal = useCallback(() => setSelectedUser(null), []);
 
   const currentTab = TABS.find((t) => t.id === tab);
 
@@ -67,9 +73,25 @@ function Ranking({ users, loading, currentUser }) {
   const metric = showRacha ? currentTab.rachaFn : currentTab.pointsFn;
   const metricLabel = showRacha ? "racha" : "pts";
   const myHandle = currentUser?.user_handle || currentUser?.user;
+  const currentHandle = myHandle?.toLowerCase();
+  const isCurrentUser = (rankedUser) => {
+    if (!currentHandle || currentUser?.user === "guest") return false;
+    const sameHandle = rankedUser.user_handle?.toLowerCase() === currentHandle;
+    const sameProvider = currentUser?.auth_provider === "google"
+      ? rankedUser.auth_provider === "google"
+      : rankedUser.auth_provider !== "google";
+    return sameHandle && sameProvider;
+  };
+  const getAchievements = (rankedUser) => {
+    if (rankedUser.auth_provider !== "google") return [];
+    const handle = rankedUser.user_handle?.trim().toLocaleLowerCase();
+    return handle ? achievementsByHandle[handle] || [] : [];
+  };
+  const selectedUserAchievements = selectedUser ? getAchievements(selectedUser) : [];
 
   return (
-    <div className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-purple-950/80 via-indigo-950/70 to-pink-950/60 p-4 shadow-xl shadow-purple-900/20 backdrop-blur-sm sm:p-5">
+    <>
+      <div className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-purple-950/80 via-indigo-950/70 to-pink-950/60 p-4 shadow-xl shadow-purple-900/20 backdrop-blur-sm sm:p-5">
       <div className="mb-4">
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-200/60">
           Tabla de posiciones
@@ -138,11 +160,15 @@ function Ranking({ users, loading, currentUser }) {
       {/* Podium */}
       <div className="mb-3 grid grid-cols-3 gap-2">
         {top3.map((u, i) => {
-          const isMe = myHandle && u.user_handle === myHandle;
+          const isMe = isCurrentUser(u);
           return (
-            <div
-              key={u.user_handle}
-              className={`relative flex min-w-0 flex-col items-center rounded-xl border bg-gradient-to-b px-2 py-3 text-center ${PODIUM_STYLES[i]} ${
+            <button
+              type="button"
+              key={`${u.auth_provider || "legacy"}:${u.user_handle}`}
+              onClick={() => setSelectedUser(u)}
+              aria-haspopup="dialog"
+              aria-label={`Ver los logros de ${u.user_handle}`}
+              className={`relative flex min-w-0 cursor-pointer flex-col items-center rounded-xl border bg-gradient-to-b px-2 py-3 text-center transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-300 ${PODIUM_STYLES[i]} ${
                 isMe ? "ring-2 ring-cyan-300/60" : ""
               }`}
             >
@@ -150,13 +176,19 @@ function Ranking({ users, loading, currentUser }) {
               <span className="mt-2 w-full truncate text-[11px] font-semibold text-white/90">
                 {u.user_handle}
               </span>
+              <span className="text-[9px] text-white/40">
+                {u.auth_provider === "google" ? "Google" : "Express"}
+              </span>
+              <RankingAchievementList
+                achievements={getAchievements(u)}
+              />
               <span className="mt-1 text-lg font-extrabold text-yellow-300">
                 {metric(u)}
               </span>
               <span className="text-[9px] uppercase tracking-wide text-white/45">
                 {metricLabel}
               </span>
-            </div>
+            </button>
           );
         })}
         {top3.length === 0 && (
@@ -171,11 +203,15 @@ function Ranking({ users, loading, currentUser }) {
         <div className="space-y-1">
           {rest.map((u, idx) => {
             const rank = idx + 4;
-            const isMe = myHandle && u.user_handle === myHandle;
+            const isMe = isCurrentUser(u);
             return (
-              <div
-                key={u.user_handle}
-                className={`flex items-center justify-between rounded-lg px-3 py-2 transition-colors ${
+              <button
+                type="button"
+                key={`${u.auth_provider || "legacy"}:${u.user_handle}`}
+                onClick={() => setSelectedUser(u)}
+                aria-haspopup="dialog"
+                aria-label={`Ver los logros de ${u.user_handle}`}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300 ${
                   isMe
                     ? "bg-cyan-400/10 ring-1 ring-cyan-300/30"
                     : "hover:bg-white/5"
@@ -185,14 +221,22 @@ function Ranking({ users, loading, currentUser }) {
                   <span className="w-6 text-xs font-bold text-white/40">
                     #{rank}
                   </span>
-                  <span className="truncate text-sm font-medium text-white/90">
-                    {u.user_handle}
-                    {isMe && (
-                      <span className="ml-2 text-[10px] font-semibold text-cyan-300">
-                        (vos)
-                      </span>
-                    )}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="truncate text-sm font-medium text-white/90">
+                      {u.user_handle}
+                      {isMe && (
+                        <span className="ml-2 text-[10px] font-semibold text-cyan-300">
+                          (vos)
+                        </span>
+                      )}
+                    </span>
+                    <div className="text-[9px] text-white/40">
+                      {u.auth_provider === "google" ? "Google" : "Express"}
+                    </div>
+                    <RankingAchievementList
+                      achievements={getAchievements(u)}
+                    />
+                  </div>
                 </div>
                 <span className="ml-3 shrink-0 text-sm font-bold text-yellow-300">
                   {metric(u)}
@@ -200,12 +244,18 @@ function Ranking({ users, loading, currentUser }) {
                     {metricLabel}
                   </span>
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
       )}
-    </div>
+      </div>
+      <AchievementCollectionModal
+        user={selectedUser}
+        achievements={selectedUserAchievements}
+        onClose={closeAchievementModal}
+      />
+    </>
   );
 }
 
@@ -296,6 +346,125 @@ function LoginForm({ onToggle }) {
           Creala acá
         </button>
       </p>
+    </form>
+  );
+}
+
+function GoogleSignInButton() {
+  const { signInWithGoogle, isSupabaseConfigured } = useContext(AppContext);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleGoogleSignIn = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setError(err.message);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={handleGoogleSignIn}
+        disabled={!isSupabaseConfigured || loading}
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/15 bg-white py-3 text-sm font-bold text-slate-800 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <span aria-hidden="true" className="text-lg font-black text-blue-600">G</span>
+        {loading ? "Conectando con Google..." : "Continuar con Google"}
+      </button>
+      {!isSupabaseConfigured && (
+        <p className="text-center text-[11px] text-amber-200/80">
+          Configurá VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para habilitar Google.
+        </p>
+      )}
+      {error && (
+        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function GoogleProfileForm() {
+  const { pendingGoogleUser, completeGoogleProfile, closeUser } = useContext(AppContext);
+  const [form, setForm] = useState({
+    name_user: pendingGoogleUser?.user_metadata?.full_name
+      || pendingGoogleUser?.user_metadata?.name
+      || "",
+    user_handle: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setLoading(true);
+    setError("");
+    try {
+      await completeGoogleProfile(form);
+    } catch (err) {
+      setError(err.code === "23505" ? "Ese nick ya está en uso. Probá con otro." : err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <p className="rounded-xl border border-emerald-300/15 bg-emerald-300/5 px-3 py-2 text-xs text-emerald-100/80">
+        Google conectado{pendingGoogleUser?.email ? ` como ${pendingGoogleUser.email}` : ""}. Elegí el nombre y el nick que se mostrarán en tu perfil y en el ranking público.
+      </p>
+      <label className="block">
+        <span className="mb-1 block text-[11px] font-semibold text-white/60">Tu nombre</span>
+        <input
+          required
+          maxLength={100}
+          value={form.name_user}
+          onChange={(event) => setForm({ ...form, name_user: event.target.value })}
+          type="text"
+          autoComplete="name"
+          placeholder="Cómo te llamás"
+          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
+        />
+      </label>
+      <label className="block">
+        <span className="mb-1 block text-[11px] font-semibold text-white/60">Nick para el ranking</span>
+        <input
+          required
+          minLength={3}
+          maxLength={20}
+          pattern="[A-Za-z0-9_]{3,20}"
+          value={form.user_handle}
+          onChange={(event) => setForm({ ...form, user_handle: event.target.value })}
+          type="text"
+          autoComplete="username"
+          placeholder="Letras, números o _ (3 a 20)"
+          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
+        />
+      </label>
+      {error && (
+        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>
+      )}
+      <button
+        type="submit"
+        disabled={loading}
+        className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-110 disabled:opacity-60"
+      >
+        {loading ? "Creando perfil..." : "Terminar mi perfil"}
+      </button>
+      <button
+        type="button"
+        onClick={closeUser}
+        className="w-full rounded-xl bg-white/5 py-2.5 text-xs font-semibold text-white/55 transition hover:bg-white/10 hover:text-white"
+      >
+        Cancelar y cerrar Google
+      </button>
     </form>
   );
 }
@@ -609,7 +778,17 @@ function GameCard({ game, featured }) {
 
 export function Home() {
   const [isLogin, setIsLogin] = useState(true);
-  const { loading, user, users, conectBD } = useContext(AppContext);
+  const {
+    loading,
+    authLoading,
+    authError,
+    user,
+    users,
+    conectBD,
+    rankingAvailable,
+    pendingGoogleUser,
+    closeUser,
+  } = useContext(AppContext);
   const navigate = useNavigate();
 
   const isGuest = user?.user === "guest";
@@ -675,33 +854,41 @@ export function Home() {
 
       {/* CONTENT */}
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
-        {loading && (
+        {(loading || authLoading) && (
           <div className="flex flex-col items-center gap-4 py-16">
             <LoaderHamster />
             <p className="text-base font-medium text-white/80">Cargando tu espacio...</p>
           </div>
         )}
 
-        {!loading && conectBD && (
+        {!loading && !authLoading && (
           <section id="acceso" className="scroll-mt-6 py-8 sm:py-10">
             <div className="mb-5">
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-200/60">
                 Tu lugar
               </p>
               <h2 className="mt-1 text-2xl font-bold text-white">
-                {isGuest ? "Entrá y competí" : "Tu perfil"}
+                {isGuest
+                  ? pendingGoogleUser ? "Terminá tu perfil" : "Entrá y competí"
+                  : "Tu perfil"}
               </h2>
               <p className="mt-1 text-sm text-white/55">
                 {isGuest
-                  ? "Creá tu perfil para guardar puntos, rachas y aparecer en el ranking."
+                  ? pendingGoogleUser
+                    ? "Tu cuenta Google ya está conectada. Completá estos datos para crear tu perfil."
+                    : "Creá tu perfil para guardar puntos, rachas y aparecer en el ranking."
                   : "Mirá tus puntos y rachas, y seguí sumando."}
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+            {authError && (
+              <p className="mb-4 rounded-xl bg-red-500/10 px-3 py-2 text-xs text-red-300">{authError}</p>
+            )}
+
+            <div className={`grid grid-cols-1 gap-4 lg:gap-6 ${rankingAvailable ? "lg:grid-cols-2" : ""}`}>
               {isGuest ? (
                 <div className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-indigo-950/80 via-blue-950/70 to-slate-950/60 p-5 shadow-xl shadow-blue-900/20">
-                  <div className="mb-5 flex items-center gap-2">
+                  {!pendingGoogleUser && <div className="mb-5 flex items-center gap-2">
                     <button
                       onClick={() => setIsLogin(true)}
                       className={`rounded-xl px-4 py-2 text-sm font-semibold transition-all ${
@@ -722,39 +909,65 @@ export function Home() {
                     >
                       Crear cuenta
                     </button>
-                  </div>
+                  </div>}
 
                   <div className="mb-4">
                     <h3 className="text-lg font-bold text-white">
-                      {isLogin ? "¡Hola de nuevo!" : "Creá tu perfil de jugador"}
+                      {pendingGoogleUser
+                        ? "Un último paso"
+                        : isLogin ? "¡Hola de nuevo!" : "Creá tu perfil de jugador"}
                     </h3>
                     <p className="mt-1 text-xs text-white/50">
-                      {isLogin
+                      {pendingGoogleUser
+                        ? "Este nick será visible en el ranking público."
+                        : isLogin
                         ? "Ingresá para seguir sumando puntos."
                         : "Guardá tus puntos y aparecé en el ranking."}
                     </p>
                   </div>
 
-                  {isLogin ? (
-                    <LoginForm onToggle={() => setIsLogin(false)} />
+                  {pendingGoogleUser ? (
+                    authError ? (
+                      <button
+                        type="button"
+                        onClick={closeUser}
+                        className="w-full rounded-xl bg-white/5 py-2.5 text-xs font-semibold text-white/55 transition hover:bg-white/10 hover:text-white"
+                      >
+                        Cerrar sesión de Google
+                      </button>
+                    ) : (
+                      <GoogleProfileForm />
+                    )
                   ) : (
-                    <RegisterForm onToggle={() => setIsLogin(true)} />
+                    <>
+                      <GoogleSignInButton />
+                      <div className="my-4 flex items-center gap-3 text-[10px] uppercase tracking-wider text-white/35">
+                        <span className="h-px flex-1 bg-white/10" />
+                        o usar cuenta de Express
+                        <span className="h-px flex-1 bg-white/10" />
+                      </div>
+                      {isLogin ? (
+                        <LoginForm onToggle={() => setIsLogin(false)} />
+                      ) : (
+                        <RegisterForm onToggle={() => setIsLogin(true)} />
+                      )}
+                    </>
                   )}
 
-                  <div className="mt-4 border-t border-white/10 pt-4">
+                  {!pendingGoogleUser && <div className="mt-4 border-t border-white/10 pt-4">
                     <button
                       onClick={() => navigate("/categorias")}
                       className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-xs font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
                     >
                       Seguir como invitado →
                     </button>
-                  </div>
+                  </div>}
                 </div>
               ) : (
                 <ProfileCard />
               )}
 
-              <Ranking users={users} loading={loading} currentUser={user} />
+              {rankingAvailable && <Ranking users={users} loading={false} currentUser={user} />}
             </div>
           </section>
         )}

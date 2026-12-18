@@ -6,12 +6,22 @@ import {
   objKeysVacio,
 } from "../funciones";
 import { uploadPoints as uploadPointsService } from "../services/userService";
+import { awardVocabularyCategory } from "../features/achievements/services/achievementService";
 
 const urlRaizApi = "https://serviciosunificados.onrender.com";
 const urlImgComplete = "https://serviciosunificados.onrender.com/bw/completed";
 const URL_BASE = import.meta.env.VITE_URL_API;
 
 const MIN_SAVE_INTERVAL = 30000;
+
+function createAchievementEventId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = character === "x" ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
 
 export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onSaveRefreshUsers }) {
   const [dataActual, setDataActual] = useState([]);
@@ -22,6 +32,7 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
   const [keywords, setKeywords] = useState({});
   const [sessionPoints, setSessionPoints] = useState(0);
   const [rachaSession, setRachaSession] = useState(0);
+  const [categoryAchievementNotice, setCategoryAchievementNotice] = useState(null);
   const [ingTxts, setInTxts] = useState([]);
   const [espTxts, setEsTxts] = useState([]);
 
@@ -125,6 +136,11 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
     lastSavedPointsRef.current = sp;
     lastSavedRachaRef.current = rs;
 
+    if (u.auth_provider === "google") {
+      uploadPointsService(u, Math.max(deltaPuntos, 0), rs).catch(console.error);
+      return;
+    }
+
     fetch(`${URL_BASE}/db/upl-points`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -165,10 +181,9 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
         return false;
       }
 
+      // English streaks count every correct answer; points are awarded when a category is cleared.
       rachaSessionRef.current += 1;
-      sessionPointsRef.current += 1;
       setRachaSession(rachaSessionRef.current);
-      setSessionPoints(sessionPointsRef.current);
 
       const currentResolved = resueltosObj[keyActual] || [];
       if (currentResolved.some((item) => item.id === objetoPrincipal.id)) {
@@ -197,11 +212,61 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
         if (nextObj) {
           setObjetoPrincipal(nextObj);
         } else {
+          const completedCategory = keyActual;
+          const currentUser = userRef.current;
+
+          sessionPointsRef.current += 1;
+          setSessionPoints(sessionPointsRef.current);
           setObjetoPrincipal({ id: 0, url: urlImgComplete });
           setKeywords((prev) => ({
             ...prev,
             [keyActual]: { ...prev[keyActual], terminado: true },
           }));
+
+          if (currentUser?.auth_provider === "google") {
+            const eventId = createAchievementEventId();
+            setCategoryAchievementNotice({
+              categoryKey: completedCategory,
+              eventId,
+              status: "saving",
+              newlyUnlockedCodes: [],
+            });
+
+            awardVocabularyCategory(completedCategory, eventId)
+              .then(({ newlyUnlocked, timesEarned }) => {
+                setCategoryAchievementNotice((current) =>
+                  current?.eventId === eventId
+                    ? {
+                        ...current,
+                        timesEarned,
+                        newlyUnlockedCodes: newlyUnlocked.filter(
+                          (code) => code !== `vocabulary_${completedCategory}`
+                        ),
+                        status: newlyUnlocked.includes(
+                          `vocabulary_${completedCategory}`
+                        )
+                          ? "unlocked"
+                          : "already_unlocked",
+                      }
+                    : current
+                );
+              })
+              .catch((error) => {
+                console.error("No se pudo guardar el estandarte:", error);
+                setCategoryAchievementNotice((current) =>
+                  current?.eventId === eventId
+                    ? { ...current, status: "error" }
+                    : current
+                );
+              });
+          } else {
+            setCategoryAchievementNotice({
+              categoryKey: completedCategory,
+              status: "local",
+              newlyUnlockedCodes: [],
+            });
+          }
+
           setTimeout(() => saveProgress(), 200);
         }
       }, 500);
@@ -220,6 +285,7 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
   );
 
   const reloadCategoria = useCallback(() => {
+    setCategoryAchievementNotice(null);
     const freshData = dataActual.map((obj) => ({ ...obj, activo: false }));
     setDataActual(freshData);
     setInTxts((prev) =>
@@ -237,6 +303,10 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
       ...prev,
       [keyActual]: [],
     }));
+    setKeywords((prev) => ({
+      ...prev,
+      [keyActual]: { ...prev[keyActual], terminado: false },
+    }));
 
     const objRandom = elegirObjetoEnArray(freshData);
     if (objRandom) setObjetoPrincipal(objRandom);
@@ -245,6 +315,7 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
   const handleClickElemList = useCallback(
     (key) => {
       saveProgress();
+      setCategoryAchievementNotice(null);
       const categoryData = data[key] || [];
       const resolvedIds = new Set(
         (resueltosObj[key] || []).map((item) => item.id)
@@ -307,6 +378,7 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
   const resetSession = useCallback(() => {
     setSessionPoints(0);
     setRachaSession(0);
+    setCategoryAchievementNotice(null);
     lastSavedPointsRef.current = 0;
     lastSavedRachaRef.current = 0;
     setResueltosObj((prev) => {
@@ -326,6 +398,7 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
     objetoPrincipal,
     keywords,
     sessionPoints,
+    categoryAchievementNotice,
     rachaSession,
     ingTxts,
     espTxts,

@@ -1,0 +1,33 @@
+import { isSupabaseConfigured, supabase } from "../../../services/supabaseClient";
+
+const SHOWCASE_COLUMNS =
+  "user_handle, code, game_key, title, description, icon, asset_key, rarity, display_order, unlocked_at, times_earned, scope_key";
+
+export async function fetchPublicAchievementShowcase() {
+  if (!isSupabaseConfigured) return [];
+
+  const { data, error } = await supabase
+    .from("achievement_showcase")
+    .select(SHOWCASE_COLUMNS)
+    .order("display_order", { ascending: true });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function awardVocabularyCategory(categoryKey, eventId) {
+  if (!isSupabaseConfigured) {
+    throw new Error("Supabase no está configurado.");
+  }
+
+  const { data, error } = await supabase.rpc("complete_vocabulary_category", {
+    p_category: categoryKey,
+    p_event_id: eventId,
+  });
+
+  if (error) throw error;
+  return {
+    newlyUnlocked: data?.newly_unlocked ?? [],
+    timesEarned: data?.category_times ?? 0,
+  };
+}
