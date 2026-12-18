@@ -1,5 +1,5 @@
 ﻿/* eslint-disable react/prop-types */
-import { Suspense, lazy, useCallback, useContext, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LoaderHamster } from "../../components/LoaderHamster";
 import { AppContext } from "../../context/AppContext";
@@ -331,8 +331,30 @@ function GoogleSignInButton() {
   );
 }
 
+function suggestAvailableNickname(desiredNickname, users) {
+  const cleanedNickname = desiredNickname.trim().replace(/[^A-Za-z0-9_]/g, "");
+  const baseNickname = cleanedNickname.length >= 3 ? cleanedNickname : "jugador";
+  const takenNicknames = new Set(
+    users.map((user) => user.user_handle?.trim().toLocaleLowerCase()).filter(Boolean)
+  );
+
+  for (let number = 2; number <= 999; number += 1) {
+    const suffix = `_${number}`;
+    const suggestion = `${baseNickname.slice(0, 20 - suffix.length)}${suffix}`;
+    if (!takenNicknames.has(suggestion.toLocaleLowerCase())) return suggestion;
+  }
+
+  return `${baseNickname.slice(0, 14)}_${Date.now().toString().slice(-5)}`;
+}
+
 function GoogleProfileForm() {
-  const { pendingGoogleUser, completeGoogleProfile, closeUser } = useContext(AppContext);
+  const {
+    pendingGoogleUser,
+    completeGoogleProfile,
+    closeUser,
+    users = [],
+    refreshUsers,
+  } = useContext(AppContext);
   const [form, setForm] = useState({
     name_user: pendingGoogleUser?.user_metadata?.full_name
       || pendingGoogleUser?.user_metadata?.name
@@ -341,27 +363,56 @@ function GoogleProfileForm() {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [nicknameSuggestion, setNicknameSuggestion] = useState("");
+  const formRef = useRef(null);
+  const nicknameInputRef = useRef(null);
+
+  useEffect(() => {
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, []);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
+    const nickname = form.user_handle.trim();
+    const nicknameIsTaken = users.some(
+      (user) => user.user_handle?.trim().toLocaleLowerCase() === nickname.toLocaleLowerCase()
+    );
+
+    if (nicknameIsTaken) {
+      setError("Ese nick ya está ocupado. Elegí otro o usá esta sugerencia:");
+      setNicknameSuggestion(suggestAvailableNickname(nickname, users));
+      nicknameInputRef.current?.focus();
+      return;
+    }
+
     setLoading(true);
     setError("");
+    setNicknameSuggestion("");
     try {
-      await completeGoogleProfile(form);
+      await completeGoogleProfile({ ...form, user_handle: nickname });
     } catch (err) {
-      setError(err.code === "23505" ? "Ese nick ya está en uso. Probá con otro." : err.message);
+      if (err.code === "23505") {
+        const latestUsers = await refreshUsers();
+        const nicknamesToCheck = latestUsers.length > 0 ? latestUsers : users;
+        setError("Ese nick ya está ocupado. Elegí otro o usá esta sugerencia:");
+        setNicknameSuggestion(suggestAvailableNickname(nickname, nicknamesToCheck));
+        nicknameInputRef.current?.focus();
+      } else {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
-      <p className="rounded-xl border border-emerald-300/15 bg-emerald-300/5 px-3 py-2 text-xs text-emerald-100/80">
-        Google conectado{pendingGoogleUser?.email ? ` como ${pendingGoogleUser.email}` : ""}. Elegí el nombre y el nick que se mostrarán en tu perfil y en el ranking público.
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+      <p className="rounded-xl border border-emerald-300/15 bg-emerald-300/5 px-4 py-3 text-sm leading-relaxed text-emerald-100/90">
+        Google ya está conectado. Elegí cómo querés aparecer en Rengav.
       </p>
       <label className="block">
-        <span className="mb-1 block text-[11px] font-semibold text-white/60">Tu nombre</span>
+        <span className="mb-2 block text-sm font-semibold text-white/80">Tu nombre</span>
         <input
           required
           maxLength={100}
@@ -370,38 +421,66 @@ function GoogleProfileForm() {
           type="text"
           autoComplete="name"
           placeholder="Cómo te llamás"
-          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
+          className="min-h-14 w-full rounded-xl border border-white/15 bg-white/10 px-4 py-4 text-base text-white placeholder-white/40 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
         />
       </label>
       <label className="block">
-        <span className="mb-1 block text-[11px] font-semibold text-white/60">Nick para el ranking</span>
+        <span className="mb-2 block text-sm font-semibold text-white/80">
+          Elegí tu nick <span className="text-rose-300">(obligatorio)</span>
+        </span>
         <input
+          ref={nicknameInputRef}
           required
           minLength={3}
           maxLength={20}
           pattern="[A-Za-z0-9_]{3,20}"
+          title="Usá de 3 a 20 letras, números o guion bajo."
+          aria-describedby="google-profile-nickname-help"
           value={form.user_handle}
-          onChange={(event) => setForm({ ...form, user_handle: event.target.value })}
+          onChange={(event) => {
+            setForm({ ...form, user_handle: event.target.value });
+            setNicknameSuggestion("");
+            setError("");
+          }}
           type="text"
-          autoComplete="username"
-          placeholder="Letras, números o _ (3 a 20)"
-          className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white placeholder-white/30 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
+          autoComplete="nickname"
+          placeholder="Por ejemplo: mati_gamer"
+          className="min-h-14 w-full rounded-xl border border-white/15 bg-white/10 px-4 py-4 text-base text-white placeholder-white/40 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30"
         />
+        <span id="google-profile-nickname-help" className="mt-2 block text-xs leading-relaxed text-white/55">
+          Va a aparecer en el ranking. Usá de 3 a 20 letras, números o _; tiene que ser único.
+        </span>
       </label>
       {error && (
-        <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>
+        <div role="alert" className="rounded-xl border border-rose-300/20 bg-rose-400/10 px-4 py-3">
+          <p className="text-sm leading-relaxed text-rose-200">{error}</p>
+          {nicknameSuggestion && (
+            <button
+              type="button"
+              onClick={() => {
+                setForm({ ...form, user_handle: nicknameSuggestion });
+                setNicknameSuggestion("");
+                setError("");
+                nicknameInputRef.current?.focus();
+              }}
+              className="mt-3 rounded-lg border border-amber-200/30 bg-amber-200/10 px-3 py-2 text-sm font-semibold text-amber-100 transition hover:bg-amber-200/20"
+            >
+              Usar “{nicknameSuggestion}”
+            </button>
+          )}
+        </div>
       )}
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 py-3 text-sm font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-110 disabled:opacity-60"
+        className="min-h-14 w-full rounded-xl bg-gradient-to-r from-purple-600 to-pink-500 py-4 text-base font-bold text-white shadow-lg shadow-purple-900/30 transition hover:brightness-110 disabled:opacity-60"
       >
-        {loading ? "Creando perfil..." : "Terminar mi perfil"}
+        {loading ? "Guardando tu perfil..." : "Crear mi perfil"}
       </button>
       <button
         type="button"
         onClick={closeUser}
-        className="w-full rounded-xl bg-white/5 py-2.5 text-xs font-semibold text-white/55 transition hover:bg-white/10 hover:text-white"
+        className="min-h-12 w-full rounded-xl bg-white/5 py-3 text-sm font-semibold text-white/65 transition hover:bg-white/10 hover:text-white"
       >
         Cancelar y cerrar Google
       </button>
@@ -687,15 +766,19 @@ export function Home() {
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-200/60">
                 Tu lugar
               </p>
-              <h2 className="mt-1 text-2xl font-bold text-white">
+              <h2
+                className={`mt-1 font-bold text-white ${
+                  pendingGoogleUser ? "text-3xl leading-tight" : "text-2xl"
+                }`}
+              >
                 {isGuest
-                  ? pendingGoogleUser ? "Terminá tu perfil" : "Entrá y competí"
+                  ? pendingGoogleUser ? "Último paso: elegí tu nick" : "Entrá y competí"
                   : "Tu perfil"}
               </h2>
-              <p className="mt-1 text-sm text-white/55">
+              <p className={`mt-1 text-white/60 ${pendingGoogleUser ? "text-base" : "text-sm"}`}>
                 {isGuest
                   ? pendingGoogleUser
-                    ? "Tu cuenta Google ya está conectada. Completá estos datos para crear tu perfil."
+                    ? "Completá tu nombre y un nick único para terminar tu perfil."
                     : "Ingresá con Google para guardar tus puntos, rachas y aparecer en el ranking."
                   : "Mirá tus puntos y rachas, y seguí sumando."}
               </p>
@@ -709,14 +792,14 @@ export function Home() {
               {isGuest ? (
                 <div className="w-full rounded-2xl border border-white/10 bg-gradient-to-br from-indigo-950/80 via-blue-950/70 to-slate-950/60 p-5 shadow-xl shadow-blue-900/20">
                   <div className="mb-4">
-                    <h3 className="text-lg font-bold text-white">
+                    <h3 className="text-xl font-bold text-white">
                       {pendingGoogleUser
-                        ? "Un último paso"
+                        ? "Tu perfil de jugador"
                         : "Empezá con Google"}
                     </h3>
-                    <p className="mt-1 text-xs text-white/50">
+                    <p className="mt-1 text-sm text-white/60">
                       {pendingGoogleUser
-                        ? "Este nick será visible en el ranking público."
+                        ? "El nick que elijas va a aparecer en el ranking."
                         : "Usá tu cuenta Google para guardar tus puntos y rachas."}
                     </p>
                   </div>

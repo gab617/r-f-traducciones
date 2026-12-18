@@ -130,20 +130,34 @@ export function useAuth() {
   }, []);
 
   const closeUser = useCallback(async () => {
-    if (supabaseUser) {
-      const { error } = await signOutGoogle();
-      if (error) throw error;
-    }
     setSupabaseUser(null);
     setPendingGoogleUser(null);
     setAuthError("");
-    localStorage.setItem("user", JSON.stringify(GUEST_USER));
-    setUser(GUEST_USER);
-    setPoints(0);
-    setRacha(0);
-    setPointsMath(0);
-    setRachaMath(0);
-    setAuthLoading(false);
+
+    const resetLocalSession = () => {
+      localStorage.setItem("user", JSON.stringify(GUEST_USER));
+      setUser(GUEST_USER);
+      setPoints(0);
+      setRacha(0);
+      setPointsMath(0);
+      setRachaMath(0);
+      setAuthLoading(false);
+    };
+
+    resetLocalSession();
+
+    if (!supabaseUser) return;
+
+    try {
+      const { error } = await signOutGoogle();
+      if (error) {
+        console.warn("Se cerró la sesión local, pero no se pudo revocar el token remoto:", error);
+      }
+    } catch (error) {
+      console.warn("No se pudo completar la revocación remota de la sesión:", error);
+    } finally {
+      resetLocalSession();
+    }
   }, [supabaseUser]);
 
   const completeGoogleProfile = useCallback(async (profileData) => {

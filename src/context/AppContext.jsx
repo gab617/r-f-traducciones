@@ -36,8 +36,11 @@ export function AppProvider({ children }) {
   const { closeUser: authCloseUser } = auth;
   const { resetSession } = game;
   const closeUser = useCallback(async () => {
-    await authCloseUser();
-    resetSession();
+    try {
+      await authCloseUser();
+    } finally {
+      resetSession();
+    }
   }, [authCloseUser, resetSession]);
 
   const value = useMemo(

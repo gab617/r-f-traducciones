@@ -28,12 +28,15 @@ export function useData() {
     try {
       const googleResult = await fetchGoogleUsers();
       const googleAvailable = googleResult.configured;
-      setGoogleUsers(googleAvailable ? googleResult.users : []);
+      const users = googleAvailable ? googleResult.users : [];
+      setGoogleUsers(users);
       setRankingAvailable(googleAvailable);
+      return users;
     } catch (error) {
       setGoogleUsers([]);
       setRankingAvailable(false);
       console.error("No se pudo cargar el ranking de Supabase:", error);
+      return [];
     }
   }, []);
 
