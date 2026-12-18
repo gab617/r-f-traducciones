@@ -1,8 +1,9 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useState } from "react";
+import "./Celebration.css";
 
 const EMOJIS = ["⭐", "🌟", "✨", "🎉", "🎊", "💫", "🏆", "👏"];
-const COLORS = ["#FFD700", "#FF6B6B", "#4ECDC4", "#45B7D1", "#96CEB4", "#FFEAA7", "#DDA0DD", "#FF69B4"];
+const COLORS = ["#FFD700", "#FF6B6B", "#4ECDC4", "#45B7D1", "#DDA0DD"];
 
 function createParticles(count) {
   return Array.from({ length: count }, (_, i) => ({
@@ -10,16 +11,14 @@ function createParticles(count) {
     emoji: EMOJIS[Math.floor(Math.random() * EMOJIS.length)],
     color: COLORS[Math.floor(Math.random() * COLORS.length)],
     x: Math.random() * 100,
-    y: -10 - Math.random() * 20,
-    size: 1 + Math.random() * 1.5,
-    rotation: Math.random() * 360,
-    delay: Math.random() * 0.3,
-    duration: 1.5 + Math.random() * 1.5,
-    drift: (Math.random() - 0.5) * 30,
+    size: 1 + Math.random() * 0.5,
+    delay: Math.random() * 0.12,
+    duration: 0.75 + Math.random() * 0.35,
+    drift: (Math.random() - 0.5) * 18,
   }));
 }
 
-export function Celebration({ active, type = "correct" }) {
+export function Celebration({ active, type = "correct", eventId = 0 }) {
   const [particles, setParticles] = useState([]);
 
   useEffect(() => {
@@ -27,42 +26,39 @@ export function Celebration({ active, type = "correct" }) {
       setParticles([]);
       return;
     }
-    setParticles(createParticles(type === "complete" ? 20 : 12));
-  }, [active, type]);
+    const prefersReducedMotion = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    if (prefersReducedMotion) {
+      setParticles([]);
+      return;
+    }
+    setParticles(createParticles(type === "complete" ? 12 : 7));
+  }, [active, type, eventId]);
 
   if (!active || particles.length === 0) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+    <div
+      className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
+      aria-hidden="true"
+    >
       {particles.map((p) => (
         <div
           key={p.id}
-          className="absolute text-2xl"
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              fontSize: `${p.size}rem`,
-              transform: `rotate(${p.rotation}deg)`,
-              animation: `celebration-fall ${p.duration}s ease-out ${p.delay}s forwards`,
-              "--drift": `${p.drift}px`,
-              color: p.color,
-            }}
+          className="celebration-particle absolute"
+          style={{
+            left: `${p.x}%`,
+            fontSize: `${p.size}rem`,
+            animationDuration: `${p.duration}s`,
+            animationDelay: `${p.delay}s`,
+            "--drift": `${p.drift}px`,
+            color: p.color,
+          }}
         >
           {p.emoji}
         </div>
       ))}
-      <style>{`
-        @keyframes celebration-fall {
-          0% {
-            opacity: 1;
-            transform: translateY(0) translateX(0) rotate(0deg) scale(1);
-          }
-          100% {
-            opacity: 0;
-            transform: translateY(100vh) translateX(var(--drift)) rotate(360deg) scale(0.3);
-          }
-        }
-      `}</style>
     </div>
   );
 }

@@ -59,7 +59,7 @@ export default function Categorias() {
   return (
     <>
       <div className="px-2 sm:px-4">
-        <h1 className="mb-6 text-3xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-pink-500 font-extrabold text-center">
+        <h1 className="mb-3 sm:mb-6 text-2xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-yellow-400 to-pink-500 font-extrabold text-center">
           Elegí una categoría 🎯
         </h1>
 
@@ -69,7 +69,7 @@ export default function Categorias() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 px-2">
+        <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 gap-2 sm:gap-4 px-1 sm:px-2">
           {categoryKeys.map((k, idx) => {
             const emoji = CATEGORY_EMOJIS[k] || "📖";
             const colorClass = CARD_COLORS[idx % CARD_COLORS.length];
@@ -85,7 +85,7 @@ export default function Categorias() {
               >
                 <div
                   className={`
-                    relative overflow-hidden rounded-2xl p-5
+                    relative overflow-hidden rounded-xl sm:rounded-2xl p-3 sm:p-5
                     bg-gradient-to-br ${colorClass}
                     shadow-lg transition-all duration-300
                     hover:scale-105 hover:shadow-2xl hover:shadow-white/20
@@ -93,20 +93,20 @@ export default function Categorias() {
                     ${terminado ? "ring-4 ring-yellow-400 ring-offset-2 ring-offset-transparent" : ""}
                   `}
                 >
-                  <div className="absolute -top-4 -right-4 text-6xl opacity-20 select-none group-hover:scale-125 group-hover:rotate-12 transition-all duration-500">
+                  <div className="absolute -top-3 -right-3 sm:-top-4 sm:-right-4 text-5xl sm:text-6xl opacity-20 select-none group-hover:scale-125 group-hover:rotate-12 transition-all duration-500">
                     {emoji}
                   </div>
 
                   <div className="relative z-10">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="text-3xl">{emoji}</span>
-                      <h2 className="text-xl sm:text-2xl font-bold text-white drop-shadow-md">
+                    <div className="flex items-center gap-2 sm:gap-3 mb-1 sm:mb-2 min-h-7">
+                      <span className="text-2xl sm:text-3xl shrink-0">{emoji}</span>
+                      <h2 className="text-sm sm:text-xl xl:text-2xl leading-tight font-bold text-white drop-shadow-md break-words">
                         {k.charAt(0).toUpperCase() + k.slice(1)}
                       </h2>
                     </div>
 
-                    <div className="flex items-center gap-2 mt-3">
-                      <div className="flex-1 h-2 bg-white/30 rounded-full overflow-hidden">
+                    <div className="flex items-center gap-1.5 sm:gap-2 mt-2 sm:mt-3">
+                      <div className="flex-1 h-1.5 sm:h-2 bg-white/30 rounded-full overflow-hidden">
                         <div
                           className="h-full rounded-full transition-all duration-700"
                           style={{
@@ -118,13 +118,13 @@ export default function Categorias() {
                           }}
                         />
                       </div>
-                      <span className="text-white font-bold text-sm min-w-[3rem] text-right">
+                      <span className="text-white font-bold text-xs sm:text-sm min-w-[2.5rem] sm:min-w-[3rem] text-right">
                         {done}/{total}
                       </span>
                     </div>
 
                     {terminado && (
-                      <div className="absolute top-2 right-2 text-2xl animate-pulse">
+                      <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 text-lg sm:text-2xl animate-pulse">
                         🏆
                       </div>
                     )}

@@ -245,19 +245,45 @@ export function useGame({ data, user, setPoints, setRacha, updateUserOnSave, onS
   const handleClickElemList = useCallback(
     (key) => {
       saveProgress();
-      const resolved = (resueltosObj[key] || []).map((item) => ({
-        ...item,
-        activo: true,
-      }));
-      const unresolved = noResueltosObj[key] || [];
+      const categoryData = data[key] || [];
+      const resolvedIds = new Set(
+        (resueltosObj[key] || []).map((item) => item.id)
+      );
+      const resolved = categoryData
+        .filter((item) => resolvedIds.has(item.id))
+        .map((item) => ({
+          ...item,
+          activo: true,
+        }));
+      const unresolved = categoryData
+        .filter((item) => !resolvedIds.has(item.id))
+        .map((item) => ({ ...item, activo: false }));
+      const categoryIsComplete =
+        categoryData.length > 0 && unresolved.length === 0;
       const arrayConcatenado = [...resolved, ...unresolved].sort(
         (a, b) => a.id - b.id
       );
+      const [englishOptions, spanishOptions] =
+        textosTraducidos(arrayConcatenado);
+
       setDataActual(arrayConcatenado);
+      setInTxts(englishOptions);
+      setEsTxts(spanishOptions);
       setKeyActual(key);
-      setObjetoPrincipal(elegirObjetoEnArray(unresolved));
+      setResueltosObj((prev) => ({ ...prev, [key]: resolved }));
+      setNoResueltosObj((prev) => ({ ...prev, [key]: unresolved }));
+      setKeywords((prev) => ({
+        ...prev,
+        [key]: { ...prev[key], key, terminado: categoryIsComplete },
+      }));
+
+      if (categoryIsComplete) {
+        setObjetoPrincipal({ id: 0, url: urlImgComplete });
+      } else {
+        setObjetoPrincipal(elegirObjetoEnArray(unresolved));
+      }
     },
-    [resueltosObj, noResueltosObj, saveProgress]
+    [data, resueltosObj, saveProgress]
   );
 
   const handleClickVolverCategs = useCallback(() => {}, []);

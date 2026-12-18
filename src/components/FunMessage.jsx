@@ -13,13 +13,14 @@ const CORRECT_MSGS = [
 ];
 
 const INCORRECT_MSGS = [
-  "¡Casi! Seguí intentando 💪",
-  "No te rindas, vos podés 🌟",
-  "¡Otra vez! La próxima la tenés 🎯",
-  "Casi casi, ¡dale! 🙌",
+  "¡Casi! Cada intento te acerca 💪",
+  "No te rindas, estás aprendiendo 🌟",
+  "¡Probá otra vez, vos podés! 🎯",
+  "Vas mejorando con cada intento 🙌",
+  "El error también enseña: ¡seguí! 🌱",
 ];
 
-export function FunMessage({ type, active }) {
+export function FunMessage({ type, active, eventId = 0 }) {
   const [msg, setMsg] = useState("");
   const [visible, setVisible] = useState(false);
   const [key, setKey] = useState(0);
@@ -36,7 +37,7 @@ export function FunMessage({ type, active }) {
 
     const timer = setTimeout(() => setVisible(false), 1200);
     return () => clearTimeout(timer);
-  }, [active, type]);
+  }, [active, type, eventId]);
 
   if (!visible) return null;
 
@@ -49,16 +50,9 @@ export function FunMessage({ type, active }) {
         <span
           className={`inline-block text-xl sm:text-5xl font-bold px-3 py-1.5 sm:px-6 sm:py-3 rounded-2xl shadow-xl ${
             type === "correct"
-              ? "bg-green-500 text-white"
-              : "bg-orange-500 text-white"
+              ? "feedback-message--correct bg-green-500 text-white"
+              : "feedback-message--incorrect bg-orange-500 text-white"
           }`}
-          style={{
-            animation: visible
-              ? type === "correct"
-                ? "fun-bounce-in 0.5s ease-out"
-                : "fun-shake 0.5s ease-out"
-              : "none",
-          }}
         >
           {msg}
         </span>

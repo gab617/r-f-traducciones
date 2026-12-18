@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import ImagenPrincipal from "../../components/ImagenPrincipal";
 import BtnsOpciones from "../../components/BtnsOpciones";
-import { useContext, useState, useEffect, useCallback } from "react";
+import { useContext, useState, useEffect, useCallback, useRef } from "react";
 import { AppContext } from "../../context/AppContext";
 import { Celebration } from "../../components/Celebration";
 import { FunMessage } from "../../components/FunMessage";
 import { ProgressBar } from "../../components/ProgressBar";
 import { playCorrect, playIncorrect, playComplete } from "../../components/SoundEffects";
+import { getCategoryReward } from "../../constants/categoryRewards";
 
 import "./seleccion.css";
 import BtnVolver from "../../components/ButtonVolver";
@@ -26,10 +27,13 @@ export default function Seleccion() {
   const [mascot, setMascot] = useState(MASCOT_STATES.idle);
   const [totalResolved, setTotalResolved] = useState(0);
   const [wasComplete, setWasComplete] = useState(false);
+  const [feedbackEventId, setFeedbackEventId] = useState(0);
+  const feedbackTimeoutRef = useRef(null);
+  const celebrationTimeoutRef = useRef(null);
 
   const {
     handleClickVerificar, reloadCategoria, handleClickVolverCategs,
-    keyActual, handleImagePrincClick, urlRaizApi, objetoPrincipal,
+    keyActual, handleImagePrincClick, objetoPrincipal,
     dataActual, ingTxts, resueltosObj, rachaSession,
   } = useContext(AppContext);
 
@@ -42,6 +46,14 @@ export default function Seleccion() {
     setWasComplete(false);
   }, [keyActual, resueltosObj, objetoPrincipal?.id]);
 
+  useEffect(
+    () => () => {
+      clearTimeout(feedbackTimeoutRef.current);
+      clearTimeout(celebrationTimeoutRef.current);
+    },
+    []
+  );
+
   useEffect(() => {
     setSeleccionado("-----");
   }, [objetoPrincipal?.id]);
@@ -49,22 +61,29 @@ export default function Seleccion() {
   useEffect(() => {
     if (!objetoPrincipal) return;
     if (objetoPrincipal.id === 0 && !wasComplete) {
+      clearTimeout(feedbackTimeoutRef.current);
+      clearTimeout(celebrationTimeoutRef.current);
       setWasComplete(true);
       setCelebration({ active: true, type: "complete" });
       setMascot(MASCOT_STATES.complete);
       playComplete();
-      setTimeout(() => setCelebration({ active: false, type: "complete" }), 2500);
+      celebrationTimeoutRef.current = setTimeout(
+        () => setCelebration({ active: false, type: "complete" }),
+        1800
+      );
     }
   }, [objetoPrincipal, wasComplete]);
 
   const handleCorrect = useCallback(() => {
+    clearTimeout(feedbackTimeoutRef.current);
+    setFeedbackEventId((eventId) => eventId + 1);
     setCelebration({ active: true, type: "correct" });
     setFunMsg({ active: true, type: "correct" });
     setMascot(MASCOT_STATES.correct);
     playCorrect();
     setTotalResolved((prev) => prev + 1);
 
-    setTimeout(() => {
+    feedbackTimeoutRef.current = setTimeout(() => {
       setCelebration({ active: false, type: "correct" });
       setFunMsg({ active: false, type: "correct" });
       setMascot(MASCOT_STATES.idle);
@@ -72,11 +91,14 @@ export default function Seleccion() {
   }, []);
 
   const handleIncorrect = useCallback(() => {
+    clearTimeout(feedbackTimeoutRef.current);
+    setFeedbackEventId((eventId) => eventId + 1);
+    setCelebration({ active: false, type: "correct" });
     setFunMsg({ active: true, type: "incorrect" });
     setMascot(MASCOT_STATES.incorrect);
     playIncorrect();
 
-    setTimeout(() => {
+    feedbackTimeoutRef.current = setTimeout(() => {
       setFunMsg({ active: false, type: "incorrect" });
       setMascot(MASCOT_STATES.idle);
     }, 1500);
@@ -87,10 +109,15 @@ export default function Seleccion() {
   }
 
   function reload() {
+    clearTimeout(feedbackTimeoutRef.current);
+    clearTimeout(celebrationTimeoutRef.current);
     reloadCategoria();
     setSeleccionado("-----");
+    setTotalResolved(0);
     setMascot(MASCOT_STATES.idle);
     setWasComplete(false);
+    setCelebration({ active: false, type: "correct" });
+    setFunMsg({ active: false, type: "correct" });
   }
 
   if (!keyActual) {
@@ -110,16 +137,35 @@ export default function Seleccion() {
 
   return (
     <div className="seleccion mt-2 lg:mt-3">
-      <Celebration active={celebration.active} type={celebration.type} />
-      <FunMessage active={funMsg.active} type={funMsg.type} />
+      <Celebration
+        active={celebration.active}
+        type={celebration.type}
+        eventId={feedbackEventId}
+      />
+      <FunMessage
+        active={funMsg.active}
+        type={funMsg.type}
+        eventId={feedbackEventId}
+      />
 
       <div className="flex items-center justify-between px-1">
-        <button
-          className="px-3 py-1 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-purple-600 to-pink-500 rounded-full hover:scale-105 active:scale-95 transition-transform shadow-lg"
-          onClick={reload}
-        >
-          🔄 {keyActual}
-        </button>
+        <div className="flex items-center gap-1">
+          <Link
+            to="/categorias"
+            onClick={handleClickVolverCategs}
+            aria-label="Volver a categorías"
+            title="Volver a categorías"
+            className="sm:hidden inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/15 bg-white/10 text-lg leading-none text-white/80 transition-colors hover:bg-white/20 active:scale-95"
+          >
+            ←
+          </Link>
+          <button
+            className="px-3 py-1 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-purple-600 to-pink-500 rounded-full hover:scale-105 active:scale-95 transition-transform shadow-lg"
+            onClick={reload}
+          >
+            🔄 {keyActual}
+          </button>
+        </div>
 
         <div className="flex items-center gap-2">
           <h1 className="text-lg sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r to-emerald-600 from-sky-400 font-bold">
@@ -159,8 +205,9 @@ export default function Seleccion() {
         {dataActual && (
           <ImagenPrincipal
             handleImagePrincClick={handleImagePrincClick}
-            urlRaizApi={urlRaizApi}
             objetoPrincipal={objetoPrincipal}
+            onRestart={reload}
+            categoryReward={getCategoryReward(keyActual)}
           />
         )}
         {dataActual && objetoPrincipal?.id !== 0 && (
@@ -169,6 +216,7 @@ export default function Seleccion() {
             handleChangeSeleccionado={handleChangeSeleccionado}
             seleccionado={seleccionado}
             objetoPrincipal={objetoPrincipal}
+            categoryKey={keyActual}
             handleClickVerificar={handleClickVerificar}
             onCorrect={handleCorrect}
             onIncorrect={handleIncorrect}

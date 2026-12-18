@@ -1,15 +1,25 @@
 /* eslint-disable react/prop-types */
 import "./BtnsOpciones.css";
 import { BtnOpc } from "./BtnOpc";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { getExampleSentences } from "../services/exampleSentences";
 import { normalizeImageUrl } from "../services/api";
+
+function shuffle(items) {
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
 
 export default function BtnsOpciones({
   ingTxts,
   seleccionado,
   handleChangeSeleccionado,
   objetoPrincipal,
+  categoryKey,
   handleClickVerificar,
   onCorrect,
   onIncorrect,
@@ -21,8 +31,44 @@ export default function BtnsOpciones({
   const [modalSentences, setModalSentences] = useState([]);
   const [showSpanish, setShowSpanish] = useState(false);
   const [showResolved, setShowResolved] = useState(true);
+  const [showAllOptions, setShowAllOptions] = useState(false);
+  const [fourOptionsState, setFourOptionsState] = useState({
+    turnKey: "",
+    options: [],
+  });
   const [modalWord, setModalWord] = useState(null);
   const lastClickRef = useRef({ palabra: null, time: 0 });
+  const optionsTurnRef = useRef("");
+  const currentTurnKey = `${categoryKey}:${objetoPrincipal?.id ?? ""}`;
+
+  useEffect(() => {
+    if (!objetoPrincipal || !ingTxts?.length) return;
+
+    const correctOption = ingTxts.find(
+      (option) =>
+        option.id === objetoPrincipal.id &&
+        option.palabra === objetoPrincipal.ing
+    );
+    if (!correctOption) return;
+
+    if (optionsTurnRef.current === currentTurnKey) return;
+
+    const distractors = shuffle(
+      ingTxts.filter((option) => option.id !== correctOption.id)
+    ).slice(0, 3);
+
+    setFourOptionsState({
+      turnKey: currentTurnKey,
+      options: shuffle([correctOption, ...distractors]),
+    });
+    optionsTurnRef.current = currentTurnKey;
+  }, [categoryKey, currentTurnKey, ingTxts, objetoPrincipal]);
+
+  const fourOptions =
+    fourOptionsState.turnKey === currentTurnKey
+      ? fourOptionsState.options
+      : [];
+  const visibleOptions = showAllOptions ? ingTxts || [] : fourOptions;
 
   function openModalForWord(wordObj) {
     const sentences = getExampleSentences(wordObj);
@@ -32,25 +78,29 @@ export default function BtnsOpciones({
     setShowModal(true);
   }
 
-  function handleClickVerif(objetoPrinc, selecc, iTxts) {
-    if (disabled) return;
-    if (selecc === "-----") return;
-    setDisabled(true);
+  const handleClickVerif = useCallback(
+    (objetoPrinc, selecc, iTxts) => {
+      if (disabled) return;
+      if (selecc === "-----") return;
+      lastClickRef.current = { palabra: null, time: 0 };
+      setDisabled(true);
 
-    const acierto = handleClickVerificar(objetoPrinc, selecc, iTxts);
-    if (acierto) {
-      setFeedback("correcto");
-      onCorrect?.();
-    } else {
-      setFeedback("incorrecto");
-      onIncorrect?.();
-    }
+      const acierto = handleClickVerificar(objetoPrinc, selecc, iTxts);
+      if (acierto) {
+        setFeedback("correcto");
+        onCorrect?.();
+      } else {
+        setFeedback("incorrecto");
+        onIncorrect?.();
+      }
 
-    setTimeout(() => {
-      setFeedback("");
-      setDisabled(false);
-    }, 1000);
-  }
+      setTimeout(() => {
+        setFeedback("");
+        setDisabled(false);
+      }, 1000);
+    },
+    [disabled, handleClickVerificar, onCorrect, onIncorrect]
+  );
 
   function highlightWord(sentence, word) {
     if (!word || !sentence) return sentence;
@@ -81,17 +131,43 @@ export default function BtnsOpciones({
     [disabled, handleChangeSeleccionado, handleClickVerif, objetoPrincipal, ingTxts]
   );
 
+  function toggleOptionsMode() {
+    if (disabled) return;
+    lastClickRef.current = { palabra: null, time: 0 };
+    handleChangeSeleccionado("-----");
+    setShowAllOptions((current) => !current);
+  }
+
   return (
     <>
+      <div className="flex justify-end mt-2 px-1 sm:w-1/2 sm:m-auto">
+        <button
+          type="button"
+          onClick={toggleOptionsMode}
+          disabled={disabled}
+          aria-pressed={showAllOptions}
+          className={`rounded-full border px-3 py-1 text-[10px] sm:text-xs font-semibold transition-all duration-200 disabled:opacity-50 ${
+            showAllOptions
+              ? "bg-indigo-500/30 border-indigo-300/40 text-indigo-100"
+              : "bg-white/10 border-white/10 text-white/70 hover:bg-white/20 hover:text-white"
+          }`}
+        >
+          {showAllOptions
+            ? "🎯 Mostrar 4 opciones"
+            : `⚙️ Ver todas (${ingTxts?.length || 0})`}
+        </button>
+      </div>
+
       <div
         className={`
-          grid grid-cols-3 sm:grid-cols-4 text-center flex-wrap mt-2 sm:mt-5
+          grid ${showAllOptions ? "grid-cols-3" : "grid-cols-2"} sm:grid-cols-4
+          text-center flex-wrap mt-1 sm:mt-3
           sm:m-auto sm:w-1/2 sm:justify-center sm:text-center
           transition-all duration-300
           ${disabled ? "opacity-80" : ""}
         `}
       >
-        {ingTxts?.map((txtIng) => (
+        {visibleOptions.map((txtIng) => (
           <BtnOpc
             key={txtIng.id}
             txtIng={txtIng}
@@ -99,6 +175,8 @@ export default function BtnsOpciones({
             seleccionado={seleccionado}
             disabled={disabled}
             feedback={feedback}
+            isFourChoiceMode={!showAllOptions}
+            allowResolvedSelection={!showAllOptions}
           />
         ))}
       </div>

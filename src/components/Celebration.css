@@ -1,0 +1,90 @@
+.celebration-particle {
+  top: -2rem;
+  animation-name: celebration-fall;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+@keyframes celebration-fall {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.75);
+  }
+
+  15% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate3d(var(--drift), 20vh, 0) scale(0.45);
+  }
+}
+
+.feedback-message--correct {
+  animation: feedback-pop 0.42s ease-out both;
+}
+
+.feedback-message--incorrect {
+  animation: feedback-shake 0.32s ease-in-out both;
+}
+
+.reward-badge-icon {
+  animation: reward-badge-pop 0.45s ease-out both;
+}
+
+@keyframes feedback-pop {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.78);
+  }
+
+  70% {
+    transform: translateY(0) scale(1.06);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes feedback-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  35% {
+    transform: translateX(-3px);
+  }
+
+  70% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes reward-badge-pop {
+  from {
+    transform: scale(0.7);
+  }
+
+  70% {
+    transform: scale(1.14);
+  }
+
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebration-particle,
+  .feedback-message--correct,
+  .feedback-message--incorrect,
+  .reward-badge-icon,
+  .animate-fun-shake,
+  .animate-fun-bounce-in {
+    animation: none !important;
+  }
+}
