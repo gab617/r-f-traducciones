@@ -219,7 +219,9 @@ function applyLadybugRotation(effect, actionData) {
 
 export function PanoramaCanvas({
   panorama,
+  alternatePanorama = null,
   colorPanorama = null,
+  fallbackColorPanorama = null,
   title,
   hotspots = EMPTY_HOTSPOTS,
   language = "es",
@@ -227,6 +229,7 @@ export function PanoramaCanvas({
   showEditorMarkers = false,
   databaseHotspots = EMPTY_HOTSPOTS,
   databaseRoutes = EMPTY_HOTSPOTS,
+  focusPointRequest = null,
   onCapturePoint = NOOP,
   onAchievementRequest = NOOP,
   onMovePoint = NOOP,
@@ -237,9 +240,13 @@ export function PanoramaCanvas({
   const viewportRef = useRef(null);
   const mountRef = useRef(null);
   const hotspotActionRef = useRef(() => {});
+  const focusPointActionRef = useRef(NOOP);
+  const lastFocusedPointRequestRef = useRef(null);
   const capturePointActionRef = useRef(onCapturePoint);
   const achievementRequestActionRef = useRef(onAchievementRequest);
   const movePointActionRef = useRef(onMovePoint);
+  const startPanoramaPlaybackActionRef = useRef(NOOP);
+  const loadColorPanoramaActionRef = useRef(NOOP);
   const restoreZoomActionRef = useRef(NOOP);
   const zoomLevelActionRef = useRef(NOOP);
   const zoomAtCurrentViewActionRef = useRef(NOOP);
@@ -260,6 +267,10 @@ export function PanoramaCanvas({
   pointEditorRef.current = pointEditor;
   showEditorMarkersRef.current = showEditorMarkers;
   const [loadState, setLoadState] = useState("loading");
+  const [isVideoPlaybackBlocked, setIsVideoPlaybackBlocked] = useState(false);
+  const [isColorPanoramaLoading, setIsColorPanoramaLoading] = useState(false);
+  const [isAlternatePanoramaActive, setIsAlternatePanoramaActive] =
+    useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState("");
   const [activeHotspotId, setActiveHotspotId] = useState(null);
@@ -267,12 +278,25 @@ export function PanoramaCanvas({
   const [zoomLevel, setZoomLevel] = useState(2);
   const [hasColorPanorama, setHasColorPanorama] = useState(false);
   const [isColorRevealed, setIsColorRevealed] = useState(false);
+  const activePanorama =
+    isAlternatePanoramaActive && alternatePanorama
+      ? alternatePanorama
+      : panorama;
   const activeHotspot = hotspots.find((hotspot) => hotspot.id === activeHotspotId);
   const pointEditorZoomLevel = isZoomed ? zoomLevel : 1;
   const pointEditorZoomIndex = Math.max(
     0,
     POINT_EDITOR_ZOOM_LEVELS.indexOf(pointEditorZoomLevel)
   );
+  const isVideoPanorama = /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(activePanorama);
+  const useColorImageForImageBase =
+    Boolean(alternatePanorama)
+    && !isAlternatePanoramaActive
+    && Boolean(fallbackColorPanorama);
+  const activeColorPanorama =
+    useColorImageForImageBase ? fallbackColorPanorama : colorPanorama;
+  const isColorVideoPanorama =
+    /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(activeColorPanorama ?? "");
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -311,6 +335,8 @@ export function PanoramaCanvas({
     setZoomLevel(2);
     setHasColorPanorama(false);
     setIsColorRevealed(false);
+    setIsColorPanoramaLoading(false);
+    setIsVideoPlaybackBlocked(false);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
@@ -373,10 +399,15 @@ export function PanoramaCanvas({
     let colorPanoramaSphere = null;
     let colorPanoramaMaterial = null;
     let hasColorPanoramaTexture = false;
+    let isColorPanoramaLoading = false;
+    let pendingColorRevealTarget = null;
     let colorRevealProgress = 0;
     let colorRevealTarget = null;
     let isZoomLayerActive = false;
-    if (colorPanorama) {
+    if (
+      activeColorPanorama
+      && (!isVideoPanorama || isColorVideoPanorama)
+    ) {
       colorPanoramaMaterial = trackMaterial(
         new THREE.ShaderMaterial({
           uniforms: {
@@ -444,6 +475,9 @@ export function PanoramaCanvas({
     let isPanoramaReady = false;
     let isVisible = true;
     let frameId = null;
+    let videoFrameId = null;
+    let videoElement = null;
+    let colorVideoElement = null;
     let popFrameId = null;
     let modelAnimationFrameId = null;
     let cameraFrameId = null;
@@ -468,6 +502,9 @@ export function PanoramaCanvas({
     let activeZoomHotspotId = null;
     const setZoomPanoramaLayer = (zoomed) => {
       isZoomLayerActive = zoomed;
+      if (zoomed && isColorVideoPanorama && !hasColorPanoramaTexture) {
+        loadColorPanoramaActionRef.current();
+      }
       if (colorPanoramaMaterial) {
         colorPanoramaMaterial.uniforms.zoomReveal.value = zoomed ? 1 : 0;
       }
@@ -479,6 +516,13 @@ export function PanoramaCanvas({
             || colorRevealProgress > 0
             || colorRevealTarget === 1
           );
+      }
+      if (
+        !zoomed
+        && colorRevealProgress === 0
+        && colorRevealTarget !== 1
+      ) {
+        colorVideoElement?.pause();
       }
       databaseHotspotObjects.forEach(syncDatabaseHotspotIndicator);
       scheduleRender();
@@ -496,6 +540,74 @@ export function PanoramaCanvas({
         if (!disposed && isVisible) renderer.render(scene, camera);
       });
     };
+    const arePanoramaVideosPlaying = () =>
+      Boolean(
+        (videoElement && !videoElement.paused)
+        || (colorVideoElement && !colorVideoElement.paused)
+      );
+    const renderVideoFrame = () => {
+      videoFrameId = null;
+      if (
+        disposed
+        || !isVisible
+        || !arePanoramaVideosPlaying()
+      ) {
+        return;
+      }
+      renderer.render(scene, camera);
+      videoFrameId = requestAnimationFrame(renderVideoFrame);
+    };
+    const startVideoRenderLoop = () => {
+      if (
+        videoFrameId === null
+        && isVisible
+        && arePanoramaVideosPlaying()
+      ) {
+        videoFrameId = requestAnimationFrame(renderVideoFrame);
+      }
+    };
+    const startVideoPlayback = () => {
+      if (disposed || !isVisible) return;
+      const videosToPlay = [videoElement, colorVideoElement].filter(
+        (video) => {
+          if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+            return false;
+          }
+          if (video === colorVideoElement) {
+            return (
+              isZoomLayerActive
+              || colorRevealTarget === 1
+              || colorRevealProgress > 0
+            );
+          }
+          return true;
+        }
+      );
+      if (!videosToPlay.length) return;
+      if (
+        colorVideoElement
+        && videosToPlay.includes(colorVideoElement)
+        && videoElement
+        && videoElement.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
+        try {
+          colorVideoElement.currentTime = videoElement.currentTime;
+        } catch {
+          // Keep the color clip playable if its current frame cannot be aligned.
+        }
+      }
+      void Promise.all(videosToPlay.map((video) => video.play()))
+        .then(() => {
+          setIsVideoPlaybackBlocked(false);
+          startVideoRenderLoop();
+        })
+        .catch(() => {
+          setIsVideoPlaybackBlocked(true);
+          scheduleRender();
+          startVideoRenderLoop();
+        });
+    };
+    startPanoramaPlaybackActionRef.current = startVideoPlayback;
 
     let colorRevealStartedAt = 0;
     let colorRevealStartProgress = 0;
@@ -505,6 +617,7 @@ export function PanoramaCanvas({
       colorRevealStartProgress = colorRevealProgress;
       colorRevealStartedAt = performance.now();
       colorPanoramaSphere.visible = true;
+      if (target === 1) startVideoPlayback();
       if (modelAnimationFrameId === null && isVisible) {
         modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
       }
@@ -514,6 +627,11 @@ export function PanoramaCanvas({
       const currentTarget = colorRevealTarget
         ?? (colorRevealProgress >= 0.5 ? 1 : 0);
       const nextTarget = currentTarget === 1 ? 0 : 1;
+      if (isColorVideoPanorama && !hasColorPanoramaTexture) {
+        pendingColorRevealTarget = nextTarget;
+        loadColorPanoramaActionRef.current();
+        return;
+      }
       setIsColorRevealed(nextTarget === 1);
       startColorRevealTransition(nextTarget);
     };
@@ -614,6 +732,7 @@ export function PanoramaCanvas({
           colorRevealTarget = null;
           if (colorRevealProgress === 0 && !isZoomLayerActive) {
             colorPanoramaSphere.visible = false;
+            colorVideoElement?.pause();
           }
         }
       }
@@ -1529,6 +1648,7 @@ export function PanoramaCanvas({
         )
       );
     };
+    focusPointActionRef.current = directViewToHotspot;
 
     const focusHotspotAtMagnification = (
       hotspot,
@@ -2162,6 +2282,7 @@ export function PanoramaCanvas({
     const visibilityObserver = new IntersectionObserver(([entry]) => {
       isVisible = entry.isIntersecting;
       if (isVisible) {
+        if (videoElement || colorVideoElement) startVideoPlayback();
         startPendingInitialView();
         scheduleRender();
         if (colorRevealTarget !== null) {
@@ -2187,6 +2308,10 @@ export function PanoramaCanvas({
           modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
         }
       } else {
+        if (videoFrameId !== null) cancelAnimationFrame(videoFrameId);
+        videoFrameId = null;
+        videoElement?.pause();
+        colorVideoElement?.pause();
         if (frameId !== null) cancelAnimationFrame(frameId);
         if (popFrameId !== null) cancelAnimationFrame(popFrameId);
         if (modelAnimationFrameId !== null) {
@@ -2220,29 +2345,72 @@ export function PanoramaCanvas({
       if (!disposed) setLoadState("panorama-error");
     };
 
-    const texture = new THREE.TextureLoader(manager).load(
-      panorama,
-      (loadedTexture) => {
-        if (disposed) {
-          loadedTexture.dispose();
-          return;
+    let texture;
+    if (isVideoPanorama) {
+      videoElement = document.createElement("video");
+      videoElement.src = activePanorama;
+      videoElement.loop = true;
+      videoElement.muted = true;
+      videoElement.playsInline = true;
+      videoElement.preload = "auto";
+      texture = new THREE.VideoTexture(videoElement);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      sphereMaterial.map = texture;
+      sphereMaterial.needsUpdate = true;
+      videoElement.addEventListener(
+        "loadeddata",
+        () => {
+          if (disposed) return;
+          isPanoramaReady = true;
+          setLoadState("ready");
+          startPendingInitialView();
+          startVideoPlayback();
+          scheduleRender();
+        },
+        { once: true }
+      );
+      videoElement.addEventListener(
+        "error",
+        () => {
+          if (!disposed) setLoadState("panorama-error");
+        },
+        { once: true }
+      );
+      videoElement.load();
+    } else {
+      texture = new THREE.TextureLoader(manager).load(
+        activePanorama,
+        (loadedTexture) => {
+          if (disposed) {
+            loadedTexture.dispose();
+            return;
+          }
+          loadedTexture.colorSpace = THREE.SRGBColorSpace;
+          sphereMaterial.map = loadedTexture;
+          sphereMaterial.needsUpdate = true;
+          isPanoramaReady = true;
+          startPendingInitialView();
+          scheduleRender();
+        },
+        undefined,
+        () => {
+          if (!disposed) setLoadState("panorama-error");
         }
-        loadedTexture.colorSpace = THREE.SRGBColorSpace;
-        sphereMaterial.map = loadedTexture;
-        sphereMaterial.needsUpdate = true;
-        isPanoramaReady = true;
-        startPendingInitialView();
-        scheduleRender();
-      },
-      undefined,
-      () => {
-        if (!disposed) setLoadState("panorama-error");
-      }
-    );
+      );
+    }
     let colorTexture = null;
     const colorLoadController = new AbortController();
-    if (colorPanorama && colorPanoramaMaterial) {
-      void fetch(colorPanorama, {
+    const loadColorPanoramaImage = (source) => {
+      if (
+        disposed
+        || !source
+        || !colorPanoramaMaterial
+        || hasColorPanoramaTexture
+      ) {
+        return;
+      }
+
+      void fetch(source, {
         method: "HEAD",
         signal: colorLoadController.signal,
       })
@@ -2252,7 +2420,7 @@ export function PanoramaCanvas({
             return;
           }
           colorTexture = new THREE.TextureLoader().load(
-            colorPanorama,
+            source,
             (loadedTexture) => {
               if (disposed) {
                 loadedTexture.dispose();
@@ -2261,24 +2429,118 @@ export function PanoramaCanvas({
               loadedTexture.colorSpace = THREE.SRGBColorSpace;
               colorPanoramaMaterial.uniforms.colorMap.value = loadedTexture;
               hasColorPanoramaTexture = true;
+              isColorPanoramaLoading = false;
+              setIsColorPanoramaLoading(false);
               setHasColorPanorama(true);
               colorPanoramaSphere.visible =
                 isZoomLayerActive
                 || colorRevealProgress > 0
                 || colorRevealTarget === 1;
+              if (pendingColorRevealTarget !== null) {
+                const target = pendingColorRevealTarget;
+                pendingColorRevealTarget = null;
+                setIsColorRevealed(target === 1);
+                startColorRevealTransition(target);
+              }
               scheduleRender();
             }
           );
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!disposed) {
+            isColorPanoramaLoading = false;
+            setIsColorPanoramaLoading(false);
+          }
+        });
+    };
+    const loadColorPanoramaVideo = () => {
+      if (
+        disposed
+        || !activeColorPanorama
+        || !colorPanoramaMaterial
+        || !isColorVideoPanorama
+        || hasColorPanoramaTexture
+        || isColorPanoramaLoading
+      ) {
+        return;
+      }
+
+      isColorPanoramaLoading = true;
+      setIsColorPanoramaLoading(true);
+      colorVideoElement = document.createElement("video");
+      colorVideoElement.src = activeColorPanorama;
+      colorVideoElement.loop = true;
+      colorVideoElement.muted = true;
+      colorVideoElement.playsInline = true;
+      colorVideoElement.preload = "auto";
+      const requestedColorVideo = colorVideoElement;
+      colorTexture = new THREE.VideoTexture(requestedColorVideo);
+      colorTexture.colorSpace = THREE.SRGBColorSpace;
+      requestedColorVideo.addEventListener(
+        "loadeddata",
+        () => {
+          if (disposed) return;
+          colorPanoramaMaterial.uniforms.colorMap.value = colorTexture;
+          hasColorPanoramaTexture = true;
+          isColorPanoramaLoading = false;
+          setIsColorPanoramaLoading(false);
+          setHasColorPanorama(true);
+          colorPanoramaSphere.visible =
+            isZoomLayerActive
+            || colorRevealProgress > 0
+            || colorRevealTarget === 1;
+          if (pendingColorRevealTarget !== null) {
+            const target = pendingColorRevealTarget;
+            pendingColorRevealTarget = null;
+            setIsColorRevealed(target === 1);
+            startColorRevealTransition(target);
+          }
+          startVideoPlayback();
+          scheduleRender();
+        },
+        { once: true }
+      );
+      requestedColorVideo.addEventListener(
+        "error",
+        () => {
+          if (disposed) return;
+          setHasColorPanorama(false);
+          requestedColorVideo.pause();
+          requestedColorVideo.removeAttribute("src");
+          requestedColorVideo.load();
+          colorVideoElement = null;
+          colorTexture?.dispose();
+          colorTexture = null;
+          if (fallbackColorPanorama) {
+            loadColorPanoramaImage(fallbackColorPanorama);
+            return;
+          }
+          isColorPanoramaLoading = false;
+          setIsColorPanoramaLoading(false);
+        },
+        { once: true }
+      );
+      requestedColorVideo.load();
+    };
+    loadColorPanoramaActionRef.current = loadColorPanoramaVideo;
+
+    if (
+      activeColorPanorama
+      && colorPanoramaMaterial
+      && !isColorVideoPanorama
+    ) {
+      loadColorPanoramaImage(activeColorPanorama);
     }
 
     return () => {
       disposed = true;
       colorLoadController.abort();
       hotspotActionRef.current = () => {};
+      focusPointActionRef.current = NOOP;
       achievementRequestActionRef.current = NOOP;
       movePointActionRef.current = NOOP;
+      startPanoramaPlaybackActionRef.current = NOOP;
+      loadColorPanoramaActionRef.current = NOOP;
       restoreZoomActionRef.current = NOOP;
       zoomLevelActionRef.current = NOOP;
       zoomAtCurrentViewActionRef.current = NOOP;
@@ -2292,6 +2554,17 @@ export function PanoramaCanvas({
         cancelAnimationFrame(modelAnimationFrameId);
       }
       if (cameraFrameId !== null) cancelAnimationFrame(cameraFrameId);
+      if (videoFrameId !== null) cancelAnimationFrame(videoFrameId);
+      if (videoElement) {
+        videoElement.pause();
+        videoElement.removeAttribute("src");
+        videoElement.load();
+      }
+      if (colorVideoElement) {
+        colorVideoElement.pause();
+        colorVideoElement.removeAttribute("src");
+        colorVideoElement.load();
+      }
       movingModelEffects.forEach((_, effectObject) => {
         effectObject.userData.setTraveling?.(false);
       });
@@ -2316,7 +2589,15 @@ export function PanoramaCanvas({
         rendererElementRef.current = null;
       }
     };
-  }, [colorPanorama, hotspots, panorama, title]);
+  }, [
+    activeColorPanorama,
+    activePanorama,
+    fallbackColorPanorama,
+    hotspots,
+    isColorVideoPanorama,
+    isVideoPanorama,
+    title,
+  ]);
 
   useEffect(() => {
     syncDatabaseHotspotsActionRef.current(databaseHotspots);
@@ -2325,6 +2606,23 @@ export function PanoramaCanvas({
   useEffect(() => {
     syncDatabaseRoutesActionRef.current(databaseRoutes);
   }, [databaseRoutes]);
+
+  useEffect(() => {
+    if (
+      !focusPointRequest
+      || loadState !== "ready"
+      || focusPointRequest.requestId === lastFocusedPointRequestRef.current
+    ) {
+      return;
+    }
+    const point = databaseHotspots.find(
+      (hotspot) => hotspot.id === focusPointRequest.pointId
+    );
+    if (point) {
+      lastFocusedPointRequestRef.current = focusPointRequest.requestId;
+      focusPointActionRef.current(point);
+    }
+  }, [databaseHotspots, focusPointRequest, loadState]);
 
   useEffect(() => {
     if (rendererElementRef.current) {
@@ -2353,6 +2651,11 @@ export function PanoramaCanvas({
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-10 grid place-items-center"
+            style={{
+              background: isZoomed
+                ? "radial-gradient(circle at center, transparent 0 min(38vw, 38vh, 17rem), rgba(2, 6, 23, 0.72) calc(min(38vw, 38vh, 17rem) + 4px) 100%)"
+                : "transparent",
+            }}
           >
             <div
               className={`relative aspect-square rounded-full transition-all duration-500 ease-out ${
@@ -2381,7 +2684,7 @@ export function PanoramaCanvas({
         )}
 
         {loadState === "ready" && (
-          <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-2">
+          <div className="absolute bottom-20 right-3 z-[60] flex flex-col gap-2">
             <button
               type="button"
               onClick={() => {
@@ -2418,22 +2721,27 @@ export function PanoramaCanvas({
                   : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
               </svg>
             </button>
-            {hasColorPanorama && (
+            {(hasColorPanorama || isColorVideoPanorama) && (
               <button
                 type="button"
                 onClick={() => revealColorActionRef.current()}
                 aria-pressed={isColorRevealed}
+                disabled={isColorPanoramaLoading}
                 aria-label={
-                  isColorRevealed
+                  isColorPanoramaLoading
+                    ? "Cargando video de color"
+                    : isColorRevealed
                     ? "Volver el ambiente a blanco y negro"
                     : "Revelar el ambiente a color"
                 }
                 title={
-                  isColorRevealed
+                  isColorPanoramaLoading
+                    ? "Cargando video de color"
+                    : isColorRevealed
                     ? "Volver a blanco y negro"
                     : "Revelar colores"
                 }
-                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:cursor-wait disabled:opacity-60 sm:h-11 sm:w-11 ${
                   isColorRevealed
                     ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
                     : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
@@ -2453,6 +2761,35 @@ export function PanoramaCanvas({
                   <circle cx="15" cy="7.5" r="1" fill="currentColor" />
                   <circle cx="17" cy="11" r="1" fill="currentColor" />
                 </svg>
+                {isColorPanoramaLoading && (
+                  <span className="sr-only" role="status" aria-live="polite">
+                    Cargando el video de color…
+                  </span>
+                )}
+              </button>
+            )}
+            {alternatePanorama && (
+              <button
+                type="button"
+                onClick={() =>
+                  setIsAlternatePanoramaActive((current) => !current)
+                }
+                aria-pressed={isAlternatePanoramaActive}
+                aria-label={
+                  isAlternatePanoramaActive
+                    ? "Ver imagen en blanco y negro"
+                    : "Ver video en blanco y negro"
+                }
+                title={
+                  isAlternatePanoramaActive
+                    ? "Cambiar a imagen"
+                    : "Cambiar a video"
+                }
+                className="min-h-10 rounded-full border border-white/25 bg-slate-950/75 px-3 text-xs font-semibold text-white shadow-lg backdrop-blur transition hover:bg-slate-900/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:min-h-11"
+              >
+                {isAlternatePanoramaActive
+                  ? language === "es" ? "Imagen B/N" : "B&W image"
+                  : language === "es" ? "Video B/N" : "B&W video"}
               </button>
             )}
           </div>
@@ -2532,11 +2869,21 @@ export function PanoramaCanvas({
             </p>
             {loadState === "panorama-error" && (
               <code className="mt-2 block break-all text-xs text-emerald-200/80">
-                public{panorama}
+                public{activePanorama}
               </code>
             )}
           </div>
         </div>
+      )}
+
+      {loadState === "ready" && isVideoPlaybackBlocked && (
+        <button
+          type="button"
+          onClick={() => startPanoramaPlaybackActionRef.current()}
+          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/20 bg-slate-950/85 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
+        >
+          {language === "es" ? "Reproducir video 360" : "Play 360 video"}
+        </button>
       )}
 
       {loadState === "ready" && hotspots.length > 0 && !pointEditor && (
@@ -2601,34 +2948,6 @@ export function PanoramaCanvas({
           </p>
         </aside>
       )}
-
-        {isZoomed && loadState === "ready" && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-10"
-            style={{
-              background:
-                "radial-gradient(circle at center, transparent 0 34%, rgba(2, 6, 23, 0.72) 34.5% 100%)",
-            }}
-          >
-            <div
-              className="absolute left-1/2 top-1/2 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/65"
-              style={{
-                width: "min(76vw, 76svh, 34rem)",
-                boxShadow:
-                  "0 0 0 2px rgba(148, 163, 184, 0.2), 0 0 24px rgba(186, 230, 253, 0.18), inset 0 0 18px rgba(186, 230, 253, 0.08)",
-              }}
-            >
-              <span
-                className="absolute left-[57%] top-[8%] h-[5%] w-[27%] rotate-[-38deg] rounded-full opacity-75 blur-[1px]"
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent, rgba(255,255,255,.72), rgba(186,230,253,.38), transparent)",
-                }}
-              />
-            </div>
-          </div>
-        )}
 
       <button
         type="button"

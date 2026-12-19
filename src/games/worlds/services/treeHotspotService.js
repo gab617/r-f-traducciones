@@ -118,6 +118,30 @@ export async function createTreeHotspot({
   return data;
 }
 
+export async function restoreTreeHotspot(hotspot) {
+  assertSupabaseConfigured();
+
+  const { data, error } = await supabase
+    .from("tree_hotspots")
+    .insert({
+      id: hotspot.id,
+      tree_id: hotspot.tree_id,
+      image_number: hotspot.image_number,
+      u: hotspot.u,
+      v: hotspot.v,
+      label: hotspot.label ?? "",
+      action_type: hotspot.action_type,
+      action_data: hotspot.action_data ?? {},
+      display_order: hotspot.display_order,
+      created_at: hotspot.created_at,
+    })
+    .select(TREE_HOTSPOT_COLUMNS)
+    .single();
+
+  if (error) throw error;
+  return data;
+}
+
 export async function updateTreeHotspotAction(id, actionType, actionData) {
   assertSupabaseConfigured();
 

@@ -1,0 +1,73 @@
+.tree-point-editor :is(button, select, summary):focus-visible,
+.tree-point-editor input:not(.sr-only):focus-visible {
+  outline: 3px solid #a7f3d0;
+  outline-offset: 3px;
+}
+
+.tree-point-editor :is(button, select, summary) {
+  min-height: 2.5rem;
+}
+
+.tree-point-editor button {
+  min-width: 2.5rem;
+}
+
+.tree-point-editor input:not([type="range"]):not([type="checkbox"]):not(.sr-only) {
+  min-height: 2.5rem;
+}
+
+.tree-point-editor [class~="text-[9px]"],
+.tree-point-editor [class~="text-[10px]"] {
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+}
+
+.tree-point-editor [class~="text-white/45"],
+.tree-point-editor [class~="text-white/50"],
+.tree-point-editor [class~="text-white/55"] {
+  color: rgb(226 232 240 / 78%);
+}
+
+.tree-point-editor label:has(> input[type="range"]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  width: 100%;
+}
+
+.tree-point-editor label:has(> input[type="range"]) input[type="range"] {
+  flex: 1 1 8rem;
+  height: 2.5rem;
+  min-width: 7rem;
+  max-width: 11rem;
+  width: auto;
+  cursor: pointer;
+  accent-color: #6ee7b7;
+}
+
+.tree-point-editor input[type="checkbox"] {
+  accent-color: #6ee7b7;
+}
+
+.tree-point-editor__point-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.tree-point-editor [hidden] {
+  display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tree-point-editor *,
+  .tree-point-editor *::before,
+  .tree-point-editor *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

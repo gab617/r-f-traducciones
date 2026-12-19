@@ -1,8 +1,17 @@
 // Fuente única del catálogo y de las rutas panorámicas.
-// Para agregar una especie, añadila a su región. Su imagen va en
-// public/360/trees/<numero>.png o .jpeg. La versión a color es
-// public/360/trees/<numero>color.jpeg.
+// Para agregar una especie, añadila a su región. Su panorama puede ser una
+// imagen en public/360/trees/ o un video en public/360/trees/<numero>/
+// llamado <numero>videoblancoynegro.mp4, indicado con videoPanoramaOverride.
+// Los números con video de color se declaran acá: definen la ruta de color
+// y también los árboles marcados en la navegación.
+const COLOR_VIDEO_NUMBERS = new Set([1, 2, 4, 9, 15]);
 const JPEG_PANORAMA_NUMBERS = new Set([7, 21, 22, 23, 24]);
+const hasColorVideo = (imageNumber) =>
+  COLOR_VIDEO_NUMBERS.has(imageNumber);
+const colorVideoPath = (imageNumber) =>
+  `/360/trees/${imageNumber}/${imageNumber}videocolor.mp4`;
+const colorImagePath = (imageNumber) =>
+  `/360/trees/${imageNumber}color.jpeg`;
 
 const tree = (
   imageNumber,
@@ -12,7 +21,10 @@ const tree = (
   scientificName,
   es,
   en,
-  hotspots = []
+  hotspots = [],
+  panoramaOverride = null,
+  colorPanoramaOverride = null,
+  videoPanoramaOverride = null
 ) => ({
   id,
   imageNumber,
@@ -20,8 +32,17 @@ const tree = (
   nameEn,
   scientificName,
   description: { es, en },
-  panorama: `/360/trees/${imageNumber}.${JPEG_PANORAMA_NUMBERS.has(imageNumber) ? "jpeg" : "png"}`,
-  colorPanorama: `/360/trees/${imageNumber}color.jpeg`,
+  panorama:
+    panoramaOverride
+    ?? `/360/trees/${imageNumber}.${JPEG_PANORAMA_NUMBERS.has(imageNumber) ? "jpeg" : "png"}`,
+  colorPanorama:
+    colorPanoramaOverride
+    ?? (hasColorVideo(imageNumber)
+      ? colorVideoPath(imageNumber)
+      : colorImagePath(imageNumber)),
+  colorPanoramaFallback: colorImagePath(imageNumber),
+  hasColorVideo: hasColorVideo(imageNumber),
+  videoPanorama: videoPanoramaOverride,
   hotspots,
 });
 
@@ -45,7 +66,11 @@ Es un árbol que transforma el paisaje y también cobra vida cuando cae la noche
 
 During the dry season, it sheds its leaves, but with the arrival of the rains, its branches become covered once again with compound foliage in shades of bluish green. Its large white flowers open at dusk and release a fragrance that attracts nocturnal visitors, including bats and small lemurs.
 
-It is a tree that transforms the landscape and comes alive after nightfall.`
+It is a tree that transforms the landscape and comes alive after nightfall.`,
+        undefined,
+        null,
+        undefined,
+        "/360/trees/1/1videoblancoynegro.mp4"
       ),
       tree(
         2,
