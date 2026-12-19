@@ -13,6 +13,7 @@ const INITIAL_VIEW_TRANSITION_MS = 3200;
 const EMPTY_HOTSPOTS = [];
 const NOOP = () => {};
 const ZOOM_LEVELS = [2, 3, 4, 5, 6, 8, 10];
+const POINT_EDITOR_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 const MIN_ZOOM_FOV = 5;
 const HOTSPOT_MODEL_EFFECTS = {
   model_leaf: "leaf",
@@ -207,6 +208,11 @@ export function PanoramaCanvas({
   const [hasColorPanorama, setHasColorPanorama] = useState(false);
   const [isColorRevealed, setIsColorRevealed] = useState(false);
   const activeHotspot = hotspots.find((hotspot) => hotspot.id === activeHotspotId);
+  const pointEditorZoomLevel = isZoomed ? zoomLevel : 1;
+  const pointEditorZoomIndex = Math.max(
+    0,
+    POINT_EDITOR_ZOOM_LEVELS.indexOf(pointEditorZoomLevel)
+  );
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -526,7 +532,9 @@ export function PanoramaCanvas({
       });
       activeIndicatorObjects.forEach((hotspotObject) => {
         const pulse = 0.5 + 0.5 * Math.sin(now / 260);
-        hotspotObject.signalPulse.scale.setScalar(0.9 + pulse * 0.28);
+        const scale = 0.9 + pulse * 0.28;
+        hotspotObject.signalPulse.scale.setScalar(scale);
+        hotspotObject.signalRing.scale.setScalar(scale);
         hotspotObject.signalPulseMaterial.opacity = 0.35 + pulse * 0.65;
       });
       if (colorRevealTarget !== null) {
@@ -618,9 +626,22 @@ export function PanoramaCanvas({
     const indicatorSparkleGeometry = trackGeometry(
       new THREE.ShapeGeometry(indicatorSparkleShape)
     );
+    const indicatorRingGeometry = trackGeometry(
+      new THREE.TorusGeometry(0.23, 0.035, 6, 24)
+    );
+    const indicatorDotGeometry = trackGeometry(
+      new THREE.CircleGeometry(0.12, 16)
+    );
     const indicatorSparkleMaterial = trackMaterial(
       new THREE.MeshBasicMaterial({
         color: 0xa7f3d0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const indicatorIconMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        color: 0xfde68a,
         side: THREE.DoubleSide,
         depthWrite: false,
       })
@@ -654,7 +675,7 @@ export function PanoramaCanvas({
         || databaseRoutesByStartId.has(hotspot.id);
       const configuredIndicator = hotspot.action_data?.indicator
         ?? (hotspot.action_data?.showIndicator === false ? "none" : "pulse");
-      const indicator = ["pulse", "icon", "none"].includes(configuredIndicator)
+      const indicator = ["pulse", "icon", "ring", "dot", "none"].includes(configuredIndicator)
         ? configuredIndicator
         : "pulse";
       const hiddenDuringZoom =
@@ -662,17 +683,23 @@ export function PanoramaCanvas({
       const showIndicator =
         isInteractive && indicator !== "none" && !hiddenDuringZoom;
 
+      hotspotObject.signalGroup.position.y =
+        showEditorMarkersRef.current ? 0.56 : 0;
       hotspotObject.signalGroup.visible = showIndicator;
       hotspotObject.signalPulse.visible =
         showIndicator && indicator === "pulse";
       hotspotObject.sparkleIcon.visible =
         showIndicator && indicator === "icon";
+      hotspotObject.signalRing.visible =
+        showIndicator && indicator === "ring";
+      hotspotObject.signalDot.visible =
+        showIndicator && indicator === "dot";
       hotspotObject.center.visible = showEditorMarkersRef.current;
       hotspotObject.ring.visible =
         showEditorMarkersRef.current && !hotspotObject.effectType;
       hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
 
-      if (showIndicator && indicator === "pulse") {
+      if (showIndicator && (indicator === "pulse" || indicator === "ring")) {
         activeIndicatorObjects.add(hotspotObject);
         if (modelAnimationFrameId === null && isVisible) {
           modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
@@ -680,6 +707,7 @@ export function PanoramaCanvas({
       } else {
         activeIndicatorObjects.delete(hotspotObject);
         hotspotObject.signalPulse.scale.setScalar(1);
+        hotspotObject.signalRing.scale.setScalar(1);
         hotspotObject.signalPulseMaterial.opacity = 0.9;
       }
     };
@@ -887,11 +915,24 @@ export function PanoramaCanvas({
         signalGroup.add(signalPulse);
         const sparkleIcon = new THREE.Mesh(
           indicatorSparkleGeometry,
+          indicatorIconMaterial
+        );
+        sparkleIcon.position.z = 0.08;
+        sparkleIcon.scale.setScalar(1.3);
+        sparkleIcon.renderOrder = 3;
+        signalGroup.add(sparkleIcon);
+        const signalRing = new THREE.Mesh(
+          indicatorRingGeometry,
+          indicatorPulseMaterial
+        );
+        signalRing.renderOrder = 2;
+        signalGroup.add(signalRing);
+        const signalDot = new THREE.Mesh(
+          indicatorDotGeometry,
           indicatorSparkleMaterial
         );
-        sparkleIcon.position.z = 0.01;
-        sparkleIcon.renderOrder = 2;
-        signalGroup.add(sparkleIcon);
+        signalDot.renderOrder = 2;
+        signalGroup.add(signalDot);
         marker.add(signalGroup);
 
         scene.add(marker);
@@ -909,6 +950,8 @@ export function PanoramaCanvas({
           signalGroup,
           signalPulse,
           sparkleIcon,
+          signalRing,
+          signalDot,
           signalPulseMaterial: indicatorPulseMaterial,
           effect: null,
           effectType: null,
@@ -1267,7 +1310,13 @@ export function PanoramaCanvas({
     };
 
     const zoomAtCurrentView = (magnification = 2) => {
-      if (!ZOOM_LEVELS.includes(magnification)) return;
+      if (
+        !Number.isFinite(magnification)
+        || magnification < 1
+        || magnification > 10
+      ) {
+        return;
+      }
       const currentView = readCameraView();
       if (!savedCameraView) savedCameraView = currentView;
 
@@ -1855,42 +1904,44 @@ export function PanoramaCanvas({
 
         {loadState === "ready" && (
           <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (isZoomed) {
-                  restoreZoomActionRef.current();
-                } else {
-                  zoomAtCurrentViewActionRef.current(2);
+            {!showEditorMarkers && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isZoomed) {
+                    restoreZoomActionRef.current();
+                  } else {
+                    zoomAtCurrentViewActionRef.current(2);
+                  }
+                }}
+                aria-label={
+                  isZoomed
+                    ? "Cerrar catalejo y restaurar vista"
+                    : "Abrir catalejo hacia donde apunta la vista"
                 }
-              }}
-              aria-label={
-                isZoomed
-                  ? "Cerrar catalejo y restaurar vista"
-                  : "Abrir catalejo hacia donde apunta la vista"
-              }
-              title={isZoomed ? "Cerrar catalejo" : "Abrir catalejo"}
-              className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
-                isZoomed
-                  ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
-                  : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
-              }`}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                className="h-5 w-5 sm:h-6 sm:w-6"
+                title={isZoomed ? "Cerrar catalejo" : "Abrir catalejo"}
+                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
+                  isZoomed
+                    ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
+                    : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
+                }`}
               >
-                <circle cx="10.8" cy="10.8" r="6.8" />
-                <path d="m16 16 5 5" />
-                {isZoomed
-                  ? <path d="M7.5 10.8h6.6" />
-                  : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
-              </svg>
-            </button>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-5 w-5 sm:h-6 sm:w-6"
+                >
+                  <circle cx="10.8" cy="10.8" r="6.8" />
+                  <path d="m16 16 5 5" />
+                  {isZoomed
+                    ? <path d="M7.5 10.8h6.6" />
+                    : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
+                </svg>
+              </button>
+            )}
             {hasColorPanorama && (
               <button
                 type="button"
@@ -1928,6 +1979,55 @@ export function PanoramaCanvas({
                 </svg>
               </button>
             )}
+          </div>
+        )}
+
+        {loadState === "ready" && showEditorMarkers && (
+          <div
+            role="group"
+            aria-label="Zoom para colocar puntos"
+            className="absolute left-3 top-3 z-20 flex items-center gap-1 rounded-xl border border-white/20 bg-slate-950/75 p-1 text-white shadow-lg backdrop-blur"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const nextLevel =
+                  POINT_EDITOR_ZOOM_LEVELS[pointEditorZoomIndex - 1];
+                if (nextLevel === 1) {
+                  restoreZoomActionRef.current();
+                } else if (nextLevel) {
+                  zoomAtCurrentViewActionRef.current(nextLevel);
+                }
+              }}
+              aria-label="Alejar para colocar puntos"
+              title="Alejar"
+              disabled={pointEditorZoomIndex === 0}
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-xl font-semibold transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              −
+            </button>
+            <output
+              aria-live="polite"
+              className="min-w-10 text-center text-xs font-semibold tabular-nums"
+            >
+              {pointEditorZoomLevel}×
+            </output>
+            <button
+              type="button"
+              onClick={() => {
+                const nextLevel =
+                  POINT_EDITOR_ZOOM_LEVELS[pointEditorZoomIndex + 1];
+                if (nextLevel) zoomAtCurrentViewActionRef.current(nextLevel);
+              }}
+              aria-label="Acercar para colocar puntos"
+              title="Acercar"
+              disabled={
+                pointEditorZoomIndex === POINT_EDITOR_ZOOM_LEVELS.length - 1
+              }
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 text-xl font-semibold transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              +
+            </button>
           </div>
         )}
 
@@ -2095,7 +2195,7 @@ export function PanoramaCanvas({
         onClose={onCloseAchievement}
       />
       </section>
-      {isZoomed && loadState === "ready" && (
+      {isZoomed && loadState === "ready" && !showEditorMarkers && (
         <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 bg-slate-950/65 p-1.5 text-white sm:gap-2 sm:rounded-xl sm:p-2">
           <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
             <span className="px-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/60 sm:px-1 sm:text-[10px]">

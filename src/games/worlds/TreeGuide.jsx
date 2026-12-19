@@ -950,14 +950,23 @@ export function TreeGuide() {
                     : isWritingPoint
                       ? "Guardando cambio…"
                       : captureEnabled
-                        ? "Tocá la escena para guardar · arrastrá para mirar"
+                        ? "Tocá para guardar · usá +/− para acercar · arrastrá para mirar"
                         : `${editorPoints.length} puntos guardados`}
                 </p>
               </div>
-              <div
-                className="flex flex-wrap items-end gap-1.5 rounded-lg border border-emerald-200/10 bg-white/[0.03] p-1.5"
-                aria-label="Catálogo de logros de árboles"
-              >
+              <details className="rounded-lg border border-emerald-200/10 bg-white/[0.03]">
+                <summary className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 font-semibold text-emerald-100 hover:bg-white/[0.04]">
+                  <span>Administrar logros</span>
+                  <span className="text-[9px] font-normal text-white/45">
+                    {treeAchievementCatalogLoading
+                      ? "Cargando…"
+                      : `${treeAchievementCatalog.length} disponibles`}
+                  </span>
+                </summary>
+                <div
+                  className="flex flex-wrap items-end gap-1.5 border-t border-white/10 p-1.5"
+                  aria-label="Catálogo de logros de árboles"
+                >
                 <span className="mr-1 self-center font-semibold text-emerald-100">
                   Nuevo logro
                 </span>
@@ -1039,26 +1048,40 @@ export function TreeGuide() {
                     ? "Cargando catálogo…"
                     : `${treeAchievementCatalog.length} logros disponibles`}
                 </span>
-              </div>
+                </div>
+              </details>
               {pointsError && (
                 <p role="alert" className="text-red-200">
                   {pointsError}
                 </p>
               )}
-              {editorPoints.length > 1 && (
-                <p className="text-white/45">
-                  En el cuervo, asigná el siguiente destino en cada parada; dejá la última sin recorrido para que vuelva al origen. Los demás modelos viajan una vez; sin modelo, se desplaza la cámara.
-                </p>
+              {editorPoints.length > 0 && (
+                <details className="rounded-lg border border-white/10 bg-white/[0.02]">
+                  <summary className="cursor-pointer px-2 py-1 text-white/55 hover:text-white/80">
+                    Ayuda para editar puntos y recorridos
+                  </summary>
+                  <div className="space-y-1 border-t border-white/10 px-2 py-1.5 text-white/55">
+                    <p>Mantené presionado un punto marcado y arrastralo para reubicarlo.</p>
+                    {editorPoints.length > 1 && (
+                      <p>
+                        Para el cuervo, conectá cada parada con la siguiente; la última vuelve al origen.
+                        Los demás modelos viajan una vez y, sin modelo, se desplaza la cámara.
+                      </p>
+                    )}
+                  </div>
+                </details>
               )}
               {editorPoints.length > 0 && (
-                <p className="text-white/45">
-                  Mantené presionado un punto marcado y arrastralo para reubicarlo.
-                </p>
-              )}
-              {editorPoints.length > 0 && (
-                <ol className="flex flex-wrap gap-1.5" aria-label="Puntos, tareas y recorridos">
+                <ol
+                  className="max-h-[32svh] space-y-1 overflow-y-auto overscroll-contain pr-1 sm:max-h-64"
+                  aria-label="Puntos, tareas y recorridos"
+                >
                   {editorPoints.map((point, index) => {
                     const route = routesByStartId.get(point.id);
+                    const taskLabel =
+                      TREE_HOTSPOT_TASKS.find(
+                        (task) => task.id === point.action_type
+                      )?.label ?? "Sin tarea";
                     const hasInteractiveAction =
                       point.action_type === "look"
                       || point.action_type === "zoom"
@@ -1067,11 +1090,34 @@ export function TreeGuide() {
                     return (
                       <li
                         key={point.id}
-                        className="flex flex-wrap items-center gap-1.5 rounded-md border border-white/10 bg-white/5 px-1.5 py-1"
+                        className="overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]"
                       >
-                        <span className="font-mono">
-                          {String(index + 1).padStart(2, "0")} · U{" "}
-                          {Number(point.u).toFixed(4)} · V{" "}
+                        <details name="tree-hotspot-point">
+                          <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-2.5 py-2 text-left transition hover:bg-white/[0.05]">
+                            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-200/10 font-mono text-[10px] font-bold text-emerald-100">
+                              {String(index + 1).padStart(2, "0")}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-xs font-semibold text-white/85">
+                              {taskLabel}
+                            </span>
+                            <span className="shrink-0 text-[9px] text-white/45">
+                              U {Number(point.u).toFixed(2)} · V{" "}
+                              {Number(point.v).toFixed(2)}
+                            </span>
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 20 20"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.8"
+                              className="h-4 w-4 shrink-0 text-white/45"
+                            >
+                              <path d="m5 7.5 5 5 5-5" />
+                            </svg>
+                          </summary>
+                          <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 bg-black/10 p-2">
+                        <span className="font-mono text-[9px] text-white/45">
+                          U {Number(point.u).toFixed(4)} · V{" "}
                           {Number(point.v).toFixed(4)}
                         </span>
                         <select
@@ -1091,7 +1137,7 @@ export function TreeGuide() {
                         </select>
                         {hasInteractiveAction && (
                           <label className="flex items-center gap-1">
-                            <span className="text-white/50">Señal</span>
+                              <span className="text-white/50">Estilo</span>
                             <select
                               aria-label={`Señal del punto ${index + 1}`}
                               value={
@@ -1109,8 +1155,10 @@ export function TreeGuide() {
                               disabled={isWritingPoint}
                               className="max-w-24 rounded border border-white/10 bg-slate-900 px-1 py-0.5 text-[9px] text-white"
                             >
-                              <option value="pulse">Destello</option>
-                              <option value="icon">Ícono</option>
+                              <option value="pulse">Estrella pulsante</option>
+                              <option value="icon">Estrella fija</option>
+                              <option value="ring">Anillo pulsante</option>
+                              <option value="dot">Punto luminoso</option>
                               <option value="none">Invisible</option>
                             </select>
                           </label>
@@ -1238,29 +1286,34 @@ export function TreeGuide() {
                             </label>
                           </>
                         )}
-                        {point.action_type === "achievement" && (
-                          <label>
-                            <span className="sr-only">
-                              Logro que entrega el punto {index + 1}
-                            </span>
-                            <select
-                              aria-label={`Logro que entrega el punto ${index + 1}`}
-                              value={point.action_data?.achievement_code ?? ""}
-                              onChange={(event) =>
-                                changePointAchievement(point, event.target.value)
+                        <label className="flex items-center gap-1">
+                          <span className="text-white/50">Logro</span>
+                          <select
+                            aria-label={`Logro que entrega el punto ${index + 1}`}
+                            value={
+                              point.action_type === "achievement"
+                                ? point.action_data?.achievement_code ?? ""
+                                : ""
+                            }
+                            onChange={(event) => {
+                              const achievementCode = event.target.value;
+                              if (achievementCode) {
+                                void changePointAchievement(point, achievementCode);
+                              } else if (point.action_type === "achievement") {
+                                void changePointTask(point.id, "unassigned");
                               }
-                              disabled={isWritingPoint || treeAchievementCatalogLoading}
-                              className="max-w-48 rounded border border-white/10 bg-slate-900 px-1 py-0.5 text-[9px] text-white"
-                            >
-                              <option value="">Elegir logro</option>
-                              {treeAchievementCatalog.map((achievement) => (
-                                <option key={achievement.code} value={achievement.code}>
-                                  {achievement.icon} {achievement.title}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
+                            }}
+                            disabled={isWritingPoint || treeAchievementCatalogLoading}
+                            className="max-w-48 rounded border border-white/10 bg-slate-900 px-1 py-0.5 text-[9px] text-white"
+                          >
+                            <option value="">Sin logro</option>
+                            {treeAchievementCatalog.map((achievement) => (
+                              <option key={achievement.code} value={achievement.code}>
+                                {achievement.icon} {achievement.title}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                         <label>
                           <span className="sr-only">
                             Destino del recorrido desde el punto {index + 1}
@@ -1381,6 +1434,8 @@ export function TreeGuide() {
                         >
                           Eliminar
                         </button>
+                          </div>
+                        </details>
                       </li>
                     );
                   })}
