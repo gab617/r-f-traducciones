@@ -3,7 +3,7 @@ import { isSupabaseConfigured, supabase } from "../../../services/supabaseClient
 const TREE_HOTSPOT_COLUMNS =
   "id, tree_id, image_number, u, v, label, action_type, action_data, display_order, created_at";
 const TREE_HOTSPOT_ROUTE_COLUMNS =
-  "id, tree_id, image_number, from_hotspot_id, to_hotspot_id, duration_ms, created_at";
+  "id, tree_id, image_number, from_hotspot_id, to_hotspot_id, duration_ms, curvature, created_at";
 
 function assertSupabaseConfigured() {
   if (!isSupabaseConfigured) {
@@ -158,6 +158,7 @@ export async function saveTreeHotspotRoute({
   fromHotspotId,
   toHotspotId,
   durationMs = 850,
+  curvature = 1,
 }) {
   assertSupabaseConfigured();
 
@@ -170,6 +171,7 @@ export async function saveTreeHotspotRoute({
         from_hotspot_id: fromHotspotId,
         to_hotspot_id: toHotspotId,
         duration_ms: durationMs,
+        curvature,
       },
       { onConflict: "from_hotspot_id" }
     )

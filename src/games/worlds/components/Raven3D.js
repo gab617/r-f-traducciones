@@ -87,6 +87,8 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
     orbitRadius = 0,
     orbitRadiusX = orbitRadius,
     orbitRadiusY = orbitRadius,
+    orbitRadiusScale = 1,
+    orbitDirection = 1,
     orbitSpeed = 0,
     spinTurnsPerOrbit = 0,
     sharedAssets = null,
@@ -102,6 +104,8 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
   group.add(bird);
   let isTraveling = false;
   let currentOrbitSpeed = orbitSpeed;
+  let currentOrbitRadiusScale = orbitRadiusScale;
+  let currentOrbitDirection = orbitDirection < 0 ? -1 : 1;
   let lastOrbitTime = null;
   let currentOrbitAngle = 0;
 
@@ -162,16 +166,29 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
   group.userData.animateFlight = (seconds, quality = 1) => {
     const t = seconds + phaseOffset;
     if (lastOrbitTime === null) {
-      currentOrbitAngle = t * currentOrbitSpeed;
+      currentOrbitAngle = t * currentOrbitSpeed * currentOrbitDirection;
     } else {
-      currentOrbitAngle += (seconds - lastOrbitTime) * currentOrbitSpeed;
+      currentOrbitAngle +=
+        (seconds - lastOrbitTime)
+        * currentOrbitSpeed
+        * currentOrbitDirection;
     }
     lastOrbitTime = seconds;
     const orbitAngle = currentOrbitAngle;
-    const orbitX = isTraveling ? 0 : Math.cos(orbitAngle) * orbitRadiusX;
-    const orbitY = isTraveling ? 0 : Math.sin(orbitAngle) * orbitRadiusY;
-    const tangentX = -Math.sin(orbitAngle) * orbitRadiusX;
-    const tangentY = Math.cos(orbitAngle) * orbitRadiusY;
+    const orbitX = isTraveling
+      ? 0
+      : Math.cos(orbitAngle) * orbitRadiusX * currentOrbitRadiusScale;
+    const orbitY = isTraveling
+      ? 0
+      : Math.sin(orbitAngle) * orbitRadiusY * currentOrbitRadiusScale;
+    const tangentX = -Math.sin(orbitAngle)
+      * orbitRadiusX
+      * currentOrbitRadiusScale
+      * currentOrbitDirection;
+    const tangentY = Math.cos(orbitAngle)
+      * orbitRadiusY
+      * currentOrbitRadiusScale
+      * currentOrbitDirection;
     const heading = isTraveling ? 0 : Math.atan2(tangentY, tangentX);
     const cycle = Math.sin(t * 0.65);
     const flapStrength = THREE.MathUtils.smoothstep(cycle, -0.35, 0.45);
@@ -211,6 +228,16 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
   group.userData.setOrbitSpeed = (nextOrbitSpeed) => {
     if (Number.isFinite(nextOrbitSpeed) && nextOrbitSpeed >= 0) {
       currentOrbitSpeed = nextOrbitSpeed;
+    }
+  };
+  group.userData.setOrbitRadiusScale = (nextScale) => {
+    if (Number.isFinite(nextScale) && nextScale >= 0) {
+      currentOrbitRadiusScale = nextScale;
+    }
+  };
+  group.userData.setOrbitDirection = (nextDirection) => {
+    if (nextDirection === 1 || nextDirection === -1) {
+      currentOrbitDirection = nextDirection;
     }
   };
 

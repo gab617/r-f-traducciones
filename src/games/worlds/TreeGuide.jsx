@@ -21,6 +21,7 @@ import {
 } from "./services/treeHotspotService";
 import {
   getTreeHotspotTaskData,
+  TREE_ANT_TRAIL_CONFIG,
   TREE_HOTSPOT_TASKS,
 } from "./data/treeHotspotTasks";
 
@@ -30,6 +31,10 @@ const DEFAULT_ROUTE_DURATION_MS = 850;
 const MIN_ROUTE_DURATION_MS = 300;
 const MAX_ROUTE_DURATION_MS = 2500;
 const ROUTE_DURATION_STEP_MS = 50;
+const DEFAULT_ROUTE_CURVATURE = 1;
+const MIN_ROUTE_CURVATURE = 0;
+const MAX_ROUTE_CURVATURE = 2;
+const ROUTE_CURVATURE_STEP = 0.05;
 const DEFAULT_RAVEN_SCALE = 1;
 const MIN_RAVEN_SCALE = 0.1;
 const MAX_RAVEN_SCALE = 2.5;
@@ -38,6 +43,29 @@ const DEFAULT_RAVEN_FLIGHT_SPEED = 1;
 const MIN_RAVEN_FLIGHT_SPEED = 0.25;
 const MAX_RAVEN_FLIGHT_SPEED = 2.5;
 const RAVEN_FLIGHT_SPEED_STEP = 0.05;
+const DEFAULT_RAVEN_ORBIT_RADIUS = 1;
+const MIN_RAVEN_ORBIT_RADIUS = 0.25;
+const MAX_RAVEN_ORBIT_RADIUS = 2.5;
+const RAVEN_ORBIT_RADIUS_STEP = 0.05;
+const DEFAULT_LADYBUG_ROTATION_DEG = 0;
+const MIN_LADYBUG_ROTATION_DEG = 0;
+const MAX_LADYBUG_ROTATION_DEG = 360;
+const LADYBUG_ROTATION_STEP_DEG = 5;
+const MIN_LADYBUG_TILT_DEG = -180;
+const MAX_LADYBUG_TILT_DEG = 180;
+const LADYBUG_TILT_STEP_DEG = 5;
+const DEFAULT_LADYBUG_SCALE = 1;
+const MIN_LADYBUG_SCALE = 0.02;
+const MAX_LADYBUG_SCALE = 2.5;
+const LADYBUG_SCALE_STEP = 0.02;
+const DEFAULT_TAP_TARGET_SCALE = 1;
+const MIN_TAP_TARGET_SCALE = 0.25;
+const MAX_TAP_TARGET_SCALE = 2.5;
+const TAP_TARGET_SCALE_STEP = 0.05;
+const DEFAULT_MODEL_SCALE = 1;
+const MIN_MODEL_SCALE = 0.1;
+const MAX_MODEL_SCALE = 2.5;
+const MODEL_SCALE_STEP = 0.05;
 const TREE_ACHIEVEMENT_ICONS = [
   "🌳", "🌲", "🌴", "🪾", "🌱", "🌿",
   "🪴", "☘️", "🍀", "🍃", "🍂", "🍁",
@@ -66,6 +94,44 @@ function getRouteSpeedLabel(durationMs) {
   return `${speed} · ${(durationMs / 1000).toFixed(2)} s`;
 }
 
+function getRouteCurvatureLabel(curvature) {
+  const value = Number(curvature ?? DEFAULT_ROUTE_CURVATURE);
+  const shape = value < 0.5
+    ? "Plana"
+    : value > 1.5
+      ? "Pronunciada"
+      : "Suave";
+  return `${shape} · ${value.toFixed(2)}×`;
+}
+
+function getModelMeasureConfig(actionType) {
+  if (actionType === "model_ant_trail") {
+    return {
+      property: "antScale",
+      min: TREE_ANT_TRAIL_CONFIG.minScale,
+      max: TREE_ANT_TRAIL_CONFIG.maxScale,
+      step: TREE_ANT_TRAIL_CONFIG.scaleStep,
+    };
+  }
+  if (actionType === "model_ladybug") {
+    return {
+      property: "scale",
+      min: MIN_LADYBUG_SCALE,
+      max: MAX_LADYBUG_SCALE,
+      step: LADYBUG_SCALE_STEP,
+    };
+  }
+  if (actionType?.startsWith("model_")) {
+    return {
+      property: "scale",
+      min: MIN_MODEL_SCALE,
+      max: MAX_MODEL_SCALE,
+      step: MODEL_SCALE_STEP,
+    };
+  }
+  return null;
+}
+
 export function TreeGuide() {
   const { treeId } = useParams();
   const navigate = useNavigate();
@@ -88,8 +154,20 @@ export function TreeGuide() {
     routes: [],
   });
   const [routeDurationPreview, setRouteDurationPreview] = useState({});
+  const [routeCurvaturePreview, setRouteCurvaturePreview] = useState({});
+  const [antCountPreview, setAntCountPreview] = useState({});
+  const [antScalePreview, setAntScalePreview] = useState({});
+  const [antSpeedPreview, setAntSpeedPreview] = useState({});
+  const [selectedMeasurePointIds, setSelectedMeasurePointIds] = useState([]);
+  const [bulkMeasureScale, setBulkMeasureScale] = useState(DEFAULT_MODEL_SCALE);
   const [ravenScalePreview, setRavenScalePreview] = useState({});
   const [ravenFlightSpeedPreview, setRavenFlightSpeedPreview] = useState({});
+  const [ravenOrbitRadiusPreview, setRavenOrbitRadiusPreview] = useState({});
+  const [tapTargetScalePreview, setTapTargetScalePreview] = useState({});
+  const [ladybugScalePreview, setLadybugScalePreview] = useState({});
+  const [ladybugRotationPreview, setLadybugRotationPreview] = useState({});
+  const [ladybugRotationXPreview, setLadybugRotationXPreview] = useState({});
+  const [ladybugRotationYPreview, setLadybugRotationYPreview] = useState({});
   const [pointsLoading, setPointsLoading] = useState(false);
   const [pointsError, setPointsError] = useState("");
   const [isWritingPoint, setIsWritingPoint] = useState(false);
@@ -119,10 +197,45 @@ export function TreeGuide() {
   const activeTree =
     activeRegion.trees.find((tree) => tree.id === requestedTree?.treeId)
     ?? INITIAL_TREE;
-  const editorPoints =
+  const savedEditorPoints =
     savedPointList.treeId === activeTree.id ? savedPointList.points : [];
+  const hasPointPreview = [
+    tapTargetScalePreview,
+    ladybugScalePreview,
+    ladybugRotationPreview,
+    ladybugRotationXPreview,
+    ladybugRotationYPreview,
+  ].some((preview) => Object.keys(preview).length > 0);
+  const editorPoints = hasPointPreview
+    ? savedEditorPoints.map((point) => {
+      const rotations = {
+        tapTargetScale: tapTargetScalePreview[point.id],
+        scale: ladybugScalePreview[point.id],
+        rotationDeg: ladybugRotationPreview[point.id],
+        rotationXDeg: ladybugRotationXPreview[point.id],
+        rotationYDeg: ladybugRotationYPreview[point.id],
+      };
+      const previewData = Object.fromEntries(
+        Object.entries(rotations).filter(([, value]) => value !== undefined)
+      );
+      if (Object.keys(previewData).length === 0) return point;
+      return {
+        ...point,
+        action_data: { ...(point.action_data ?? {}), ...previewData },
+      };
+    })
+    : savedEditorPoints;
   const editorRoutes =
     savedRouteList.treeId === activeTree.id ? savedRouteList.routes : [];
+  const selectedMeasureType =
+    editorPoints.find((point) => selectedMeasurePointIds.includes(point.id))
+      ?.action_type ?? null;
+  const selectedMeasurePoints = editorPoints.filter(
+    (point) =>
+      point.action_type === selectedMeasureType
+      && selectedMeasurePointIds.includes(point.id)
+  );
+  const selectedMeasureConfig = getModelMeasureConfig(selectedMeasureType);
   const routesByStartId = new Map(
     editorRoutes.map((route) => [route.from_hotspot_id, route])
   );
@@ -130,6 +243,11 @@ export function TreeGuide() {
   useEffect(() => {
     setExpandedRegionId(activeRegion.id);
   }, [activeRegion.id]);
+
+  useEffect(() => {
+    setSelectedMeasurePointIds([]);
+    setBulkMeasureScale(DEFAULT_MODEL_SCALE);
+  }, [activeTree.id]);
 
   useEffect(() => {
     const scrollAlignment = panoramaScrollAlignmentRef.current;
@@ -347,10 +465,27 @@ export function TreeGuide() {
       if (actionType === "initial_view") {
         await clearOtherInitialViewTasks(pointId);
       }
+      const currentPoint = editorPoints.find((point) => point.id === pointId);
+      const actionData = getTreeHotspotTaskData(actionType);
+      if (currentPoint?.action_data?.indicator) {
+        actionData.indicator = currentPoint.action_data.indicator;
+      } else if (currentPoint?.action_data?.showIndicator === false) {
+        actionData.indicator = "none";
+      }
+      if (currentPoint?.action_data?.tapTargetScale !== undefined) {
+        actionData.tapTargetScale = currentPoint.action_data.tapTargetScale;
+      }
+      if (
+        actionType.startsWith("model_")
+        && currentPoint?.action_type.startsWith("model_")
+        && currentPoint.action_data?.achievement_code
+      ) {
+        actionData.achievement_code = currentPoint.action_data.achievement_code;
+      }
       const updatedPoint = await updateTreeHotspotAction(
         pointId,
         actionType,
-        getTreeHotspotTaskData(actionType)
+        actionData
       );
       setSavedPointList((current) => ({
         treeId: activeTree.id,
@@ -358,6 +493,11 @@ export function TreeGuide() {
           point.id === pointId ? updatedPoint : point
         ),
       }));
+      if (currentPoint?.action_type !== actionType) {
+        setSelectedMeasurePointIds((current) =>
+          current.filter((selectedId) => selectedId !== pointId)
+        );
+      }
     } catch (error) {
       const isPermissionError =
         error.code === "42501"
@@ -373,9 +513,79 @@ export function TreeGuide() {
     }
   };
 
+  const toggleMeasurePoint = (point, selected) => {
+    const config = getModelMeasureConfig(point.action_type);
+    if (!config) return;
+
+    if (selected) {
+      if (!selectedMeasurePointIds.length) {
+        const configuredScale = Number(
+          point.action_data?.[config.property] ?? DEFAULT_MODEL_SCALE
+        );
+        setBulkMeasureScale(
+          Math.min(config.max, Math.max(config.min, configuredScale))
+        );
+      }
+      setSelectedMeasurePointIds((current) =>
+        current.includes(point.id) ? current : [...current, point.id]
+      );
+      return;
+    }
+
+    setSelectedMeasurePointIds((current) =>
+      current.filter((pointId) => pointId !== point.id)
+    );
+  };
+
+  const applyMeasureToSelectedPoints = async () => {
+    if (
+      !canEditPoints
+      || isWritingPointRef.current
+      || selectedMeasurePoints.length < 2
+      || !selectedMeasureConfig
+    ) {
+      return;
+    }
+
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    let updatedCount = 0;
+    try {
+      for (const point of selectedMeasurePoints) {
+        const updatedPoint = await updateTreeHotspotAction(
+          point.id,
+          point.action_type,
+          {
+            ...(point.action_data ?? {}),
+            [selectedMeasureConfig.property]: Number(bulkMeasureScale),
+          }
+        );
+        updatedCount += 1;
+        setSavedPointList((current) => ({
+          treeId: activeTree.id,
+          points: (current.treeId === activeTree.id ? current.points : []).map(
+            (savedPoint) =>
+              savedPoint.id === point.id ? updatedPoint : savedPoint
+          ),
+        }));
+      }
+    } catch (error) {
+      setPointsError(
+        updatedCount
+          ? `Se actualizó el tamaño de ${updatedCount} de ${selectedMeasurePoints.length} puntos. Falló el siguiente: ${error.message}`
+          : `No se pudo aplicar el tamaño: ${error.message}`
+      );
+    } finally {
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
   const changePointAchievement = async (point, achievementCode) => {
     if (!canEditPoints || isWritingPointRef.current) return;
 
+    const keepsModel = point.action_type.startsWith("model_");
     isWritingPointRef.current = true;
     setIsWritingPoint(true);
     setPointsError("");
@@ -388,7 +598,7 @@ export function TreeGuide() {
       }
       const updatedPoint = await updateTreeHotspotAction(
         point.id,
-        "achievement",
+        keepsModel ? point.action_type : "achievement",
         actionData
       );
       setSavedPointList((current) => ({
@@ -398,7 +608,7 @@ export function TreeGuide() {
         ),
       }));
     } catch (error) {
-      setPointsError(`No se pudo asignar el logro al punto: ${error.message}`);
+      setPointsError(`No se pudo vincular el logro al punto: ${error.message}`);
     } finally {
       isWritingPointRef.current = false;
       setIsWritingPoint(false);
@@ -540,6 +750,244 @@ export function TreeGuide() {
     }
   };
 
+  const changeRavenOrbitRadius = async (point, orbitRadiusScale) => {
+    if (!canEditPoints || isWritingPointRef.current) return;
+
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    try {
+      const updatedPoint = await updateTreeHotspotAction(
+        point.id,
+        point.action_type,
+        {
+          ...(point.action_data ?? {}),
+          orbitRadiusScale,
+        }
+      );
+      setSavedPointList((current) => ({
+        treeId: activeTree.id,
+        points: (current.treeId === activeTree.id ? current.points : []).map(
+          (savedPoint) => savedPoint.id === point.id ? updatedPoint : savedPoint
+        ),
+      }));
+    } catch (error) {
+      setPointsError(`No se pudo guardar el radio de giro del cuervo: ${error.message}`);
+    } finally {
+      setRavenOrbitRadiusPreview((current) => {
+        const next = { ...current };
+        delete next[point.id];
+        return next;
+      });
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
+  const changeRavenOrbitDirection = async (point, orbitDirection) => {
+    if (!canEditPoints || isWritingPointRef.current) return;
+
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    try {
+      const updatedPoint = await updateTreeHotspotAction(
+        point.id,
+        point.action_type,
+        {
+          ...(point.action_data ?? {}),
+          orbitDirection,
+        }
+      );
+      setSavedPointList((current) => ({
+        treeId: activeTree.id,
+        points: (current.treeId === activeTree.id ? current.points : []).map(
+          (savedPoint) => savedPoint.id === point.id ? updatedPoint : savedPoint
+        ),
+      }));
+    } catch (error) {
+      setPointsError(`No se pudo guardar el sentido de órbita del cuervo: ${error.message}`);
+    } finally {
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
+  const changeAntTrailSetting = async (
+    point,
+    setting,
+    value,
+    setPreview,
+    label
+  ) => {
+    if (!canEditPoints || isWritingPointRef.current) return;
+
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    try {
+      const updatedPoint = await updateTreeHotspotAction(
+        point.id,
+        point.action_type,
+        {
+          ...(point.action_data ?? {}),
+          [setting]: value,
+        }
+      );
+      setSavedPointList((current) => ({
+        treeId: activeTree.id,
+        points: (current.treeId === activeTree.id ? current.points : []).map(
+          (savedPoint) => savedPoint.id === point.id ? updatedPoint : savedPoint
+        ),
+      }));
+    } catch (error) {
+      setPointsError(`No se pudo guardar ${label} de las hormigas: ${error.message}`);
+    } finally {
+      setPreview((current) => {
+        const next = { ...current };
+        delete next[point.id];
+        return next;
+      });
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
+  const changeAntTrailCount = (point, antCount) =>
+    changeAntTrailSetting(
+      point,
+      "antCount",
+      antCount,
+      setAntCountPreview,
+      "la cantidad"
+    );
+
+  const changeAntTrailScale = (point, antScale) =>
+    changeAntTrailSetting(
+      point,
+      "antScale",
+      antScale,
+      setAntScalePreview,
+      "el tamaño"
+    );
+
+  const changeAntTrailSpeed = (point, antSpeed) =>
+    changeAntTrailSetting(
+      point,
+      "antSpeed",
+      antSpeed,
+      setAntSpeedPreview,
+      "la velocidad"
+    );
+
+  const changeLadybugRotation = async (point, rotationKey, rotationDeg) => {
+    if (!canEditPoints || isWritingPointRef.current) return;
+
+    const setRotationPreview =
+      rotationKey === "rotationXDeg"
+        ? setLadybugRotationXPreview
+        : rotationKey === "rotationYDeg"
+          ? setLadybugRotationYPreview
+          : setLadybugRotationPreview;
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    try {
+      const updatedPoint = await updateTreeHotspotAction(
+        point.id,
+        point.action_type,
+        {
+          ...(point.action_data ?? {}),
+          [rotationKey]: rotationDeg,
+        }
+      );
+      setSavedPointList((current) => ({
+        treeId: activeTree.id,
+        points: (current.treeId === activeTree.id ? current.points : []).map(
+          (savedPoint) => savedPoint.id === point.id ? updatedPoint : savedPoint
+        ),
+      }));
+    } catch (error) {
+      setPointsError(`No se pudo guardar la orientación de la mariquita: ${error.message}`);
+    } finally {
+      setRotationPreview((current) => {
+        const next = { ...current };
+        delete next[point.id];
+        return next;
+      });
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
+  const changeLadybugScale = async (point, scale) => {
+    if (!canEditPoints || isWritingPointRef.current) return;
+
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    try {
+      const updatedPoint = await updateTreeHotspotAction(
+        point.id,
+        point.action_type,
+        {
+          ...(point.action_data ?? {}),
+          scale,
+        }
+      );
+      setSavedPointList((current) => ({
+        treeId: activeTree.id,
+        points: (current.treeId === activeTree.id ? current.points : []).map(
+          (savedPoint) => savedPoint.id === point.id ? updatedPoint : savedPoint
+        ),
+      }));
+    } catch (error) {
+      setPointsError(`No se pudo guardar el tamaño de la mariquita: ${error.message}`);
+    } finally {
+      setLadybugScalePreview((current) => {
+        const next = { ...current };
+        delete next[point.id];
+        return next;
+      });
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
+  const changeTapTargetScale = async (point, tapTargetScale) => {
+    if (!canEditPoints || isWritingPointRef.current) return;
+
+    isWritingPointRef.current = true;
+    setIsWritingPoint(true);
+    setPointsError("");
+    try {
+      const updatedPoint = await updateTreeHotspotAction(
+        point.id,
+        point.action_type,
+        {
+          ...(point.action_data ?? {}),
+          tapTargetScale,
+        }
+      );
+      setSavedPointList((current) => ({
+        treeId: activeTree.id,
+        points: (current.treeId === activeTree.id ? current.points : []).map(
+          (savedPoint) => savedPoint.id === point.id ? updatedPoint : savedPoint
+        ),
+      }));
+    } catch (error) {
+      setPointsError(`No se pudo guardar el área táctil del punto: ${error.message}`);
+    } finally {
+      setTapTargetScalePreview((current) => {
+        const next = { ...current };
+        delete next[point.id];
+        return next;
+      });
+      isWritingPointRef.current = false;
+      setIsWritingPoint(false);
+    }
+  };
+
   const changePointIndicator = async (point, indicator) => {
     if (!canEditPoints || isWritingPointRef.current) return;
 
@@ -595,7 +1043,8 @@ export function TreeGuide() {
   const changePointRoute = async (
     fromHotspotId,
     toHotspotId,
-    durationMs = DEFAULT_ROUTE_DURATION_MS
+    durationMs = DEFAULT_ROUTE_DURATION_MS,
+    curvature = DEFAULT_ROUTE_CURVATURE
   ) => {
     if (!canEditPoints || pointsLoading || isWritingPointRef.current) return;
 
@@ -604,6 +1053,8 @@ export function TreeGuide() {
     if (
       existingRoute?.to_hotspot_id === toHotspotId
       && Number(existingRoute.duration_ms) === Number(durationMs)
+      && Number(existingRoute.curvature ?? DEFAULT_ROUTE_CURVATURE)
+        === Number(curvature)
     ) {
       return;
     }
@@ -626,6 +1077,7 @@ export function TreeGuide() {
           fromHotspotId,
           toHotspotId,
           durationMs: Number(durationMs),
+          curvature: Number(curvature),
         });
         setSavedRouteList((current) => ({
           treeId: activeTree.id,
@@ -650,7 +1102,26 @@ export function TreeGuide() {
       delete next[route.id];
       return next;
     });
-    void changePointRoute(pointId, route.to_hotspot_id, durationMs);
+    void changePointRoute(
+      pointId,
+      route.to_hotspot_id,
+      durationMs,
+      Number(route.curvature ?? DEFAULT_ROUTE_CURVATURE)
+    );
+  };
+
+  const commitRouteCurvature = (pointId, route, curvature) => {
+    setRouteCurvaturePreview((current) => {
+      const next = { ...current };
+      delete next[route.id];
+      return next;
+    });
+    void changePointRoute(
+      pointId,
+      route.to_hotspot_id,
+      Number(route.duration_ms ?? DEFAULT_ROUTE_DURATION_MS),
+      curvature
+    );
   };
 
   const removePointRoute = async (route) => {
@@ -677,20 +1148,14 @@ export function TreeGuide() {
   const removePoint = async (point) => {
     if (!canEditPoints || pointsLoading || isWritingPointRef.current) return;
 
-    const hasConnectedRoutes = editorRoutes.some(
-      (route) =>
-        route.from_hotspot_id === point.id || route.to_hotspot_id === point.id
-    );
-    const confirmation = hasConnectedRoutes
-      ? "¿Eliminar este punto? También se eliminarán sus recorridos conectados."
-      : "¿Eliminar este punto de interacción?";
-    if (!window.confirm(confirmation)) return;
-
     isWritingPointRef.current = true;
     setIsWritingPoint(true);
     setPointsError("");
     try {
       await deleteTreeHotspot(point.id);
+      setSelectedMeasurePointIds((current) =>
+        current.filter((selectedId) => selectedId !== point.id)
+      );
       setSavedPointList((current) => ({
         treeId: activeTree.id,
         points: (current.treeId === activeTree.id ? current.points : [])
@@ -716,6 +1181,7 @@ export function TreeGuide() {
   const moveTree = (direction) => {
     const nextPosition =
       (currentPosition + direction + ALL_TREES.length) % ALL_TREES.length;
+    panoramaScrollAlignmentRef.current = "center";
     navigateToTree(ALL_TREES[nextPosition].treeId);
   };
 
@@ -1055,6 +1521,52 @@ export function TreeGuide() {
                   {pointsError}
                 </p>
               )}
+              {selectedMeasurePoints.length > 0 && selectedMeasureConfig && (
+                <div
+                  role="group"
+                  aria-label="Cambiar tamaño de varios modelos"
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200/20 bg-emerald-200/[0.04] p-2"
+                >
+                  <span className="text-[10px] font-semibold text-emerald-100">
+                    {selectedMeasurePoints.length} seleccionados · mismo tipo
+                  </span>
+                  <label className="flex items-center gap-1">
+                    <span className="text-[9px] text-white/60">Tamaño común</span>
+                    <input
+                      type="range"
+                      aria-label="Tamaño común para los modelos seleccionados"
+                      min={selectedMeasureConfig.min}
+                      max={selectedMeasureConfig.max}
+                      step={selectedMeasureConfig.step}
+                      value={bulkMeasureScale}
+                      onChange={(event) =>
+                        setBulkMeasureScale(Number(event.target.value))
+                      }
+                      disabled={isWritingPoint}
+                      className="h-3 w-24 cursor-pointer accent-emerald-300"
+                    />
+                    <output className="min-w-10 text-[9px] text-white/70">
+                      {bulkMeasureScale.toFixed(2)}×
+                    </output>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void applyMeasureToSelectedPoints()}
+                    disabled={isWritingPoint || selectedMeasurePoints.length < 2}
+                    className="rounded border border-emerald-200/25 px-2 py-1 text-[9px] font-semibold text-emerald-100 hover:bg-emerald-200/10 disabled:opacity-40"
+                  >
+                    Aplicar a {selectedMeasurePoints.length}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMeasurePointIds([])}
+                    disabled={isWritingPoint}
+                    className="rounded px-1.5 py-1 text-[9px] text-white/55 hover:bg-white/10 hover:text-white disabled:opacity-40"
+                  >
+                    Limpiar selección
+                  </button>
+                </div>
+              )}
               {editorPoints.length > 0 && (
                 <details className="rounded-lg border border-white/10 bg-white/[0.02]">
                   <summary className="cursor-pointer px-2 py-1 text-white/55 hover:text-white/80">
@@ -1062,10 +1574,24 @@ export function TreeGuide() {
                   </summary>
                   <div className="space-y-1 border-t border-white/10 px-2 py-1.5 text-white/55">
                     <p>Mantené presionado un punto marcado y arrastralo para reubicarlo.</p>
+                    <p>
+                      Para dar el mismo tamaño a varios modelos, marcá sus casillas (todos deben ser del mismo tipo)
+                      y usá el control común.
+                    </p>
                     {editorPoints.length > 1 && (
                       <p>
                         Para el cuervo, conectá cada parada con la siguiente; la última vuelve al origen.
                         Los demás modelos viajan una vez y, sin modelo, se desplaza la cámara.
+                      </p>
+                    )}
+                    {editorPoints.length > 1 && (
+                      <p>
+                        Para un camino de hormigas, asigná esa tarea al punto inicial y conectá las paradas en orden.
+                        Cada tramo tiene su propia velocidad; si no cerrás el recorrido, las hormigas vuelven al origen
+                        usando la velocidad del último tramo. Ajustá Curva de 0 (más recto) a 2 (más pronunciado);
+                        1 mantiene el suavizado normal. La cantidad, el tamaño y la velocidad general se ajustan
+                        en el punto inicial; la velocidad general arranca a la mitad de la velocidad base.
+                        Cada hormiga recibe una posición y escala aleatorias para evitar una fila uniforme.
                       </p>
                     )}
                   </div>
@@ -1078,21 +1604,69 @@ export function TreeGuide() {
                 >
                   {editorPoints.map((point, index) => {
                     const route = routesByStartId.get(point.id);
+                    const hasConnectedRoutes = editorRoutes.some(
+                      (item) =>
+                        item.from_hotspot_id === point.id
+                        || item.to_hotspot_id === point.id
+                    );
                     const taskLabel =
                       TREE_HOTSPOT_TASKS.find(
                         (task) => task.id === point.action_type
                       )?.label ?? "Sin tarea";
+                    const isModelPoint = point.action_type.startsWith("model_");
                     const hasInteractiveAction =
                       point.action_type === "look"
                       || point.action_type === "zoom"
                       || point.action_type === "achievement"
+                      || (isModelPoint && Boolean(point.action_data?.achievement_code))
                       || Boolean(route);
+                    const measureConfig = getModelMeasureConfig(point.action_type);
                     return (
                       <li
                         key={point.id}
-                        className="overflow-hidden rounded-lg border border-white/10 bg-white/[0.03]"
+                        className="flex items-start gap-1 overflow-hidden rounded-lg border border-white/10 bg-white/[0.03] p-1"
                       >
-                        <details name="tree-hotspot-point">
+                        {measureConfig && (
+                          <label className="mt-3 grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded hover:bg-white/10">
+                            <input
+                              type="checkbox"
+                              aria-label={`Seleccionar ${taskLabel.toLowerCase()} ${index + 1} para cambiar su tamaño junto con otros`}
+                              checked={selectedMeasurePointIds.includes(point.id)}
+                              disabled={
+                                isWritingPoint
+                                || Boolean(
+                                  selectedMeasureType
+                                  && selectedMeasureType !== point.action_type
+                                )
+                              }
+                              onChange={(event) =>
+                                toggleMeasurePoint(point, event.target.checked)
+                              }
+                              className="h-4 w-4 accent-emerald-300"
+                            />
+                          </label>
+                        )}
+                        <details
+                          name="tree-hotspot-point"
+                          className="min-w-0 flex-1"
+                          onToggle={(event) => {
+                            if (!event.currentTarget.open) return;
+                            const details = event.currentTarget;
+                            const list = details.closest("ol");
+                            requestAnimationFrame(() => {
+                              if (!list?.isConnected || !details.isConnected) return;
+                              const overflow =
+                                details.getBoundingClientRect().bottom
+                                - list.getBoundingClientRect().bottom;
+                              if (overflow > 0) {
+                                list.scrollBy({
+                                  top: overflow + 8,
+                                  behavior: "smooth",
+                                });
+                              }
+                            });
+                          }}
+                        >
                           <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-2.5 py-2 text-left transition hover:bg-white/[0.05]">
                             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-200/10 font-mono text-[10px] font-bold text-emerald-100">
                               {String(index + 1).padStart(2, "0")}
@@ -1135,6 +1709,68 @@ export function TreeGuide() {
                             </option>
                           ))}
                         </select>
+                        <label
+                          className="flex items-center gap-1"
+                          title="Tamaño del área invisible que detecta el toque"
+                        >
+                          <span aria-hidden="true" className="text-[9px] text-white/50">
+                            Toque
+                          </span>
+                          <span className="sr-only">
+                            Tamaño del área táctil del punto {index + 1}
+                          </span>
+                          <input
+                            type="range"
+                            aria-label={`Tamaño del área táctil del punto ${index + 1}`}
+                            aria-valuetext={`${Number(
+                              tapTargetScalePreview[point.id]
+                                ?? point.action_data?.tapTargetScale
+                                ?? DEFAULT_TAP_TARGET_SCALE
+                            ).toFixed(2)} veces el tamaño base`}
+                            min={MIN_TAP_TARGET_SCALE}
+                            max={MAX_TAP_TARGET_SCALE}
+                            step={TAP_TARGET_SCALE_STEP}
+                            value={
+                              tapTargetScalePreview[point.id]
+                                ?? point.action_data?.tapTargetScale
+                                ?? DEFAULT_TAP_TARGET_SCALE
+                            }
+                            onChange={(event) =>
+                              setTapTargetScalePreview((current) => ({
+                                ...current,
+                                [point.id]: Number(event.target.value),
+                              }))
+                            }
+                            onPointerUp={(event) =>
+                              void changeTapTargetScale(
+                                point,
+                                Number(event.currentTarget.value)
+                              )
+                            }
+                            onKeyUp={(event) =>
+                              void changeTapTargetScale(
+                                point,
+                                Number(event.currentTarget.value)
+                              )
+                            }
+                            onPointerCancel={() =>
+                              setTapTargetScalePreview((current) => {
+                                const next = { ...current };
+                                delete next[point.id];
+                                return next;
+                              })
+                            }
+                            disabled={isWritingPoint}
+                            className="h-3 w-16 cursor-pointer accent-emerald-300"
+                          />
+                          <output className="min-w-10 text-[9px] text-white/65">
+                            {Number(
+                              tapTargetScalePreview[point.id]
+                                ?? point.action_data?.tapTargetScale
+                                ?? DEFAULT_TAP_TARGET_SCALE
+                            ).toFixed(2)}×
+                          </output>
+                        </label>
                         {hasInteractiveAction && (
                           <label className="flex items-center gap-1">
                               <span className="text-white/50">Estilo</span>
@@ -1224,6 +1860,88 @@ export function TreeGuide() {
                             </label>
                             <label className="flex items-center gap-1">
                               <span aria-hidden="true" className="text-[9px] text-white/50">
+                                Radio
+                              </span>
+                              <span className="sr-only">
+                                Radio de giro del cuervo alrededor del punto {index + 1}
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Radio de giro del cuervo alrededor del punto ${index + 1}`}
+                                aria-valuetext={`${Number(
+                                  ravenOrbitRadiusPreview[point.id]
+                                    ?? point.action_data?.orbitRadiusScale
+                                    ?? DEFAULT_RAVEN_ORBIT_RADIUS
+                                ).toFixed(2)}× radio base`}
+                                min={MIN_RAVEN_ORBIT_RADIUS}
+                                max={MAX_RAVEN_ORBIT_RADIUS}
+                                step={RAVEN_ORBIT_RADIUS_STEP}
+                                value={
+                                  ravenOrbitRadiusPreview[point.id]
+                                    ?? point.action_data?.orbitRadiusScale
+                                    ?? DEFAULT_RAVEN_ORBIT_RADIUS
+                                }
+                                onChange={(event) =>
+                                  setRavenOrbitRadiusPreview((current) => ({
+                                    ...current,
+                                    [point.id]: Number(event.target.value),
+                                  }))
+                                }
+                                onPointerUp={(event) =>
+                                  void changeRavenOrbitRadius(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  void changeRavenOrbitRadius(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setRavenOrbitRadiusPreview((current) => {
+                                    const next = { ...current };
+                                    delete next[point.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output
+                                aria-live="polite"
+                                className="min-w-8 text-[9px] text-white/65"
+                              >
+                                {Number(
+                                  ravenOrbitRadiusPreview[point.id]
+                                    ?? point.action_data?.orbitRadiusScale
+                                    ?? DEFAULT_RAVEN_ORBIT_RADIUS
+                                ).toFixed(2)}×
+                              </output>
+                            </label>
+                            <label className="flex items-center gap-1">
+                              <span className="text-[9px] text-white/50">
+                                Órbita
+                              </span>
+                              <select
+                                aria-label={`Sentido de órbita del cuervo en el punto ${index + 1}`}
+                                value={String(point.action_data?.orbitDirection ?? 1)}
+                                onChange={(event) =>
+                                  void changeRavenOrbitDirection(
+                                    point,
+                                    Number(event.target.value)
+                                  )
+                                }
+                                disabled={isWritingPoint}
+                                className="max-w-28 rounded border border-white/10 bg-slate-900 px-1 py-0.5 text-[9px] text-white"
+                              >
+                                <option value="1">Antihorario</option>
+                                <option value="-1">Horario</option>
+                              </select>
+                            </label>
+                            <label className="flex items-center gap-1">
+                              <span aria-hidden="true" className="text-[9px] text-white/50">
                                 Vuelo
                               </span>
                               <span className="sr-only">
@@ -1286,12 +2004,413 @@ export function TreeGuide() {
                             </label>
                           </>
                         )}
+                        {point.action_type === "model_ant_trail" && (
+                          <>
+                            <label className="flex items-center gap-1">
+                              <span aria-hidden="true" className="text-[9px] text-white/50">
+                                Cantidad
+                              </span>
+                              <span className="sr-only">
+                                Cantidad de hormigas del camino en el punto {index + 1}
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Cantidad de hormigas del camino en el punto ${index + 1}`}
+                                aria-valuetext={`${
+                                  antCountPreview[point.id]
+                                    ?? point.action_data?.antCount
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultCount
+                                } hormigas`}
+                                min={TREE_ANT_TRAIL_CONFIG.minCount}
+                                max={TREE_ANT_TRAIL_CONFIG.maxCount}
+                                step={TREE_ANT_TRAIL_CONFIG.countStep}
+                                value={
+                                  antCountPreview[point.id]
+                                    ?? point.action_data?.antCount
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultCount
+                                }
+                                onChange={(event) =>
+                                  setAntCountPreview((current) => ({
+                                    ...current,
+                                    [point.id]: Number(event.target.value),
+                                  }))
+                                }
+                                onPointerUp={(event) =>
+                                  void changeAntTrailCount(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  void changeAntTrailCount(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setAntCountPreview((current) => {
+                                    const next = { ...current };
+                                    delete next[point.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output
+                                aria-live="polite"
+                                className="min-w-14 text-[9px] text-white/65"
+                              >
+                                {antCountPreview[point.id]
+                                  ?? point.action_data?.antCount
+                                  ?? TREE_ANT_TRAIL_CONFIG.defaultCount} hormigas
+                              </output>
+                            </label>
+                            <label className="flex items-center gap-1">
+                              <span aria-hidden="true" className="text-[9px] text-white/50">
+                                Tamaño
+                              </span>
+                              <span className="sr-only">
+                                Tamaño de las hormigas del camino en el punto {index + 1}
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Tamaño de las hormigas del camino en el punto ${index + 1}`}
+                                aria-valuetext={`${Number(
+                                  antScalePreview[point.id]
+                                    ?? point.action_data?.antScale
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultScale
+                                ).toFixed(2)} veces el tamaño base`}
+                                min={TREE_ANT_TRAIL_CONFIG.minScale}
+                                max={TREE_ANT_TRAIL_CONFIG.maxScale}
+                                step={TREE_ANT_TRAIL_CONFIG.scaleStep}
+                                value={
+                                  antScalePreview[point.id]
+                                    ?? point.action_data?.antScale
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultScale
+                                }
+                                onChange={(event) =>
+                                  setAntScalePreview((current) => ({
+                                    ...current,
+                                    [point.id]: Number(event.target.value),
+                                  }))
+                                }
+                                onPointerUp={(event) =>
+                                  void changeAntTrailScale(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  void changeAntTrailScale(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setAntScalePreview((current) => {
+                                    const next = { ...current };
+                                    delete next[point.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output
+                                aria-live="polite"
+                                className="min-w-8 text-[9px] text-white/65"
+                              >
+                                {Number(
+                                  antScalePreview[point.id]
+                                    ?? point.action_data?.antScale
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultScale
+                                ).toFixed(2)}×
+                              </output>
+                            </label>
+                            <label className="flex items-center gap-1">
+                              <span aria-hidden="true" className="text-[9px] text-white/50">
+                                Velocidad
+                              </span>
+                              <span className="sr-only">
+                                Velocidad de las hormigas del camino en el punto {index + 1}
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Velocidad de las hormigas del camino en el punto ${index + 1}`}
+                                aria-valuetext={`${Number(
+                                  antSpeedPreview[point.id]
+                                    ?? point.action_data?.antSpeed
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultSpeed
+                                ).toFixed(2)} veces la velocidad base`}
+                                min={TREE_ANT_TRAIL_CONFIG.minSpeed}
+                                max={TREE_ANT_TRAIL_CONFIG.maxSpeed}
+                                step={TREE_ANT_TRAIL_CONFIG.speedStep}
+                                value={
+                                  antSpeedPreview[point.id]
+                                    ?? point.action_data?.antSpeed
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultSpeed
+                                }
+                                onChange={(event) =>
+                                  setAntSpeedPreview((current) => ({
+                                    ...current,
+                                    [point.id]: Number(event.target.value),
+                                  }))
+                                }
+                                onPointerUp={(event) =>
+                                  void changeAntTrailSpeed(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  void changeAntTrailSpeed(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setAntSpeedPreview((current) => {
+                                    const next = { ...current };
+                                    delete next[point.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output
+                                aria-live="polite"
+                                className="min-w-8 text-[9px] text-white/65"
+                              >
+                                {Number(
+                                  antSpeedPreview[point.id]
+                                    ?? point.action_data?.antSpeed
+                                    ?? TREE_ANT_TRAIL_CONFIG.defaultSpeed
+                                ).toFixed(2)}×
+                              </output>
+                            </label>
+                          </>
+                        )}
+                        {point.action_type === "model_ladybug" && (
+                          <>
+                            <label className="flex items-center gap-1">
+                              <span aria-hidden="true" className="text-[9px] text-white/50">
+                                Tamaño
+                              </span>
+                              <span className="sr-only">
+                                Tamaño de la mariquita en el punto {index + 1}
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Tamaño de la mariquita en el punto ${index + 1}`}
+                                aria-valuetext={`${Number(
+                                  ladybugScalePreview[point.id]
+                                    ?? point.action_data?.scale
+                                    ?? DEFAULT_LADYBUG_SCALE
+                                ).toFixed(2)} veces el tamaño base`}
+                                min={MIN_LADYBUG_SCALE}
+                                max={MAX_LADYBUG_SCALE}
+                                step={LADYBUG_SCALE_STEP}
+                                value={
+                                  ladybugScalePreview[point.id]
+                                    ?? point.action_data?.scale
+                                    ?? DEFAULT_LADYBUG_SCALE
+                                }
+                                onChange={(event) =>
+                                  setLadybugScalePreview((current) => ({
+                                    ...current,
+                                    [point.id]: Number(event.target.value),
+                                  }))
+                                }
+                                onPointerUp={(event) =>
+                                  void changeLadybugScale(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  void changeLadybugScale(
+                                    point,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setLadybugScalePreview((current) => {
+                                    const next = { ...current };
+                                    delete next[point.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output className="min-w-10 text-[9px] text-white/65">
+                                {Number(
+                                  ladybugScalePreview[point.id]
+                                    ?? point.action_data?.scale
+                                    ?? DEFAULT_LADYBUG_SCALE
+                                ).toFixed(2)}×
+                              </output>
+                            </label>
+                            <label className="flex items-center gap-1" title="Rotación sobre el eje Z">
+                              <span aria-hidden="true" className="text-[9px] text-white/50">Z</span>
+                              <span className="sr-only">
+                                Rotación Z de la mariquita en el punto {index + 1}
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Rotación Z de la mariquita en el punto ${index + 1}`}
+                                aria-valuetext={`${Number(
+                                  ladybugRotationPreview[point.id]
+                                    ?? point.action_data?.rotationDeg
+                                    ?? DEFAULT_LADYBUG_ROTATION_DEG
+                                )} grados`}
+                                min={MIN_LADYBUG_ROTATION_DEG}
+                                max={MAX_LADYBUG_ROTATION_DEG}
+                                step={LADYBUG_ROTATION_STEP_DEG}
+                                value={
+                                  ladybugRotationPreview[point.id]
+                                    ?? point.action_data?.rotationDeg
+                                    ?? DEFAULT_LADYBUG_ROTATION_DEG
+                                }
+                                onChange={(event) =>
+                                  setLadybugRotationPreview((current) => ({
+                                    ...current,
+                                    [point.id]: Number(event.target.value),
+                                  }))
+                                }
+                                onPointerUp={(event) =>
+                                  void changeLadybugRotation(
+                                    point,
+                                    "rotationDeg",
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  void changeLadybugRotation(
+                                    point,
+                                    "rotationDeg",
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setLadybugRotationPreview((current) => {
+                                    const next = { ...current };
+                                    delete next[point.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output className="min-w-8 text-[9px] text-white/65">
+                                {Number(
+                                  ladybugRotationPreview[point.id]
+                                    ?? point.action_data?.rotationDeg
+                                    ?? DEFAULT_LADYBUG_ROTATION_DEG
+                                )}°
+                              </output>
+                            </label>
+                            {[
+                              {
+                                axis: "X",
+                                key: "rotationXDeg",
+                                preview: ladybugRotationXPreview,
+                                setPreview: setLadybugRotationXPreview,
+                              },
+                              {
+                                axis: "Y",
+                                key: "rotationYDeg",
+                                preview: ladybugRotationYPreview,
+                                setPreview: setLadybugRotationYPreview,
+                              },
+                            ].map(({ axis, key, preview, setPreview }) => (
+                              <label
+                                key={axis}
+                                className="flex items-center gap-1"
+                                title={`Inclinación sobre el eje ${axis}`}
+                              >
+                                <span aria-hidden="true" className="text-[9px] text-white/50">
+                                  {axis}
+                                </span>
+                                <span className="sr-only">
+                                  Inclinación {axis} de la mariquita en el punto {index + 1}
+                                </span>
+                                <input
+                                  type="range"
+                                  aria-label={`Inclinación ${axis} de la mariquita en el punto ${index + 1}`}
+                                  aria-valuetext={`${Number(
+                                    preview[point.id]
+                                      ?? point.action_data?.[key]
+                                      ?? 0
+                                  )} grados`}
+                                  min={MIN_LADYBUG_TILT_DEG}
+                                  max={MAX_LADYBUG_TILT_DEG}
+                                  step={LADYBUG_TILT_STEP_DEG}
+                                  value={
+                                    preview[point.id]
+                                      ?? point.action_data?.[key]
+                                      ?? 0
+                                  }
+                                  onChange={(event) =>
+                                    setPreview((current) => ({
+                                      ...current,
+                                      [point.id]: Number(event.target.value),
+                                    }))
+                                  }
+                                  onPointerUp={(event) =>
+                                    void changeLadybugRotation(
+                                      point,
+                                      key,
+                                      Number(event.currentTarget.value)
+                                    )
+                                  }
+                                  onKeyUp={(event) =>
+                                    void changeLadybugRotation(
+                                      point,
+                                      key,
+                                      Number(event.currentTarget.value)
+                                    )
+                                  }
+                                  onPointerCancel={() =>
+                                    setPreview((current) => {
+                                      const next = { ...current };
+                                      delete next[point.id];
+                                      return next;
+                                    })
+                                  }
+                                  disabled={isWritingPoint}
+                                  className="h-3 w-16 cursor-pointer accent-emerald-300"
+                                />
+                                <output className="min-w-8 text-[9px] text-white/65">
+                                  {Number(
+                                    preview[point.id]
+                                      ?? point.action_data?.[key]
+                                      ?? 0
+                                  )}°
+                                </output>
+                              </label>
+                            ))}
+                          </>
+                        )}
                         <label className="flex items-center gap-1">
-                          <span className="text-white/50">Logro</span>
+                          <span
+                            className="text-white/50"
+                            title={
+                              isModelPoint
+                                ? "Al tocar el modelo, se ofrece el logro para aceptar o rechazar."
+                                : undefined
+                            }
+                          >
+                            {isModelPoint ? "Vincular logro" : "Logro"}
+                          </span>
                           <select
-                            aria-label={`Logro que entrega el punto ${index + 1}`}
+                            aria-label={`Logro ${
+                              isModelPoint ? "vinculado al modelo" : "que entrega"
+                            } del punto ${index + 1}`}
                             value={
-                              point.action_type === "achievement"
+                              point.action_type === "achievement" || isModelPoint
                                 ? point.action_data?.achievement_code ?? ""
                                 : ""
                             }
@@ -1299,6 +2418,11 @@ export function TreeGuide() {
                               const achievementCode = event.target.value;
                               if (achievementCode) {
                                 void changePointAchievement(point, achievementCode);
+                              } else if (
+                                isModelPoint
+                                && point.action_data?.achievement_code
+                              ) {
+                                void changePointAchievement(point, "");
                               } else if (point.action_type === "achievement") {
                                 void changePointTask(point.id, "unassigned");
                               }
@@ -1313,6 +2437,14 @@ export function TreeGuide() {
                               </option>
                             ))}
                           </select>
+                          {isModelPoint && point.action_data?.achievement_code && (
+                            <span
+                              className="text-[9px] text-amber-100/60"
+                              title="El visitante debe aceptar el logro en el aviso."
+                            >
+                              Al tocar
+                            </span>
+                          )}
                         </label>
                         <label>
                           <span className="sr-only">
@@ -1325,7 +2457,8 @@ export function TreeGuide() {
                               changePointRoute(
                                 point.id,
                                 event.target.value,
-                                route?.duration_ms ?? DEFAULT_ROUTE_DURATION_MS
+                                route?.duration_ms ?? DEFAULT_ROUTE_DURATION_MS,
+                                route?.curvature ?? DEFAULT_ROUTE_CURVATURE
                               )
                             }
                             disabled={pointsLoading || isWritingPoint}
@@ -1412,6 +2545,74 @@ export function TreeGuide() {
                                 )}
                               </output>
                             </label>
+                            <label className="flex items-center gap-1">
+                              <span className="sr-only">
+                                Curvatura del tramo desde el punto {index + 1}
+                              </span>
+                              <span
+                                aria-hidden="true"
+                                className="text-[9px] text-white/50"
+                                title="0 = más recto · 1 = suavizado normal · 2 = más curvo"
+                              >
+                                Curva
+                              </span>
+                              <input
+                                type="range"
+                                aria-label={`Curvatura del tramo desde el punto ${index + 1}`}
+                                aria-valuetext={getRouteCurvatureLabel(
+                                  routeCurvaturePreview[route.id]
+                                    ?? route.curvature
+                                    ?? DEFAULT_ROUTE_CURVATURE
+                                )}
+                                min={MIN_ROUTE_CURVATURE}
+                                max={MAX_ROUTE_CURVATURE}
+                                step={ROUTE_CURVATURE_STEP}
+                                value={
+                                  routeCurvaturePreview[route.id]
+                                    ?? route.curvature
+                                    ?? DEFAULT_ROUTE_CURVATURE
+                                }
+                                onChange={(event) => {
+                                  setRouteCurvaturePreview((current) => ({
+                                    ...current,
+                                    [route.id]: Number(event.target.value),
+                                  }));
+                                }}
+                                onPointerUp={(event) =>
+                                  commitRouteCurvature(
+                                    point.id,
+                                    route,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onKeyUp={(event) =>
+                                  commitRouteCurvature(
+                                    point.id,
+                                    route,
+                                    Number(event.currentTarget.value)
+                                  )
+                                }
+                                onPointerCancel={() =>
+                                  setRouteCurvaturePreview((current) => {
+                                    const next = { ...current };
+                                    delete next[route.id];
+                                    return next;
+                                  })
+                                }
+                                disabled={isWritingPoint}
+                                className="h-3 w-16 cursor-pointer accent-emerald-300"
+                              />
+                              <output
+                                aria-live="polite"
+                                className="min-w-16 text-[9px] text-white/65"
+                              >
+                                {getRouteCurvatureLabel(
+                                  routeCurvaturePreview[route.id]
+                                    ?? route.curvature
+                                    ?? DEFAULT_ROUTE_CURVATURE
+                                )}
+                              </output>
+                            </label>
                             <button
                               type="button"
                               onClick={() => removePointRoute(route)}
@@ -1424,18 +2625,24 @@ export function TreeGuide() {
                             </button>
                           </>
                         )}
+                          </div>
+                        </details>
                         <button
                           type="button"
                           onClick={() => removePoint(point)}
                           disabled={pointsLoading || isWritingPoint}
-                          aria-label={`Eliminar punto ${index + 1}`}
-                          title="Eliminar punto"
-                          className="rounded border border-red-200/20 px-1.5 py-0.5 text-[9px] font-semibold text-red-200/80 transition hover:bg-red-300/10 hover:text-red-100 disabled:opacity-40"
+                          aria-label={`Eliminar punto ${index + 1}${
+                            hasConnectedRoutes ? " y sus recorridos conectados" : ""
+                          }`}
+                          title={
+                            hasConnectedRoutes
+                              ? "Elimina el punto y sus recorridos conectados"
+                              : "Eliminar punto"
+                          }
+                          className="shrink-0 self-start rounded border border-red-200/20 px-1.5 py-1.5 text-[9px] font-semibold text-red-200/80 transition hover:bg-red-300/10 hover:text-red-100 disabled:opacity-40"
                         >
                           Eliminar
                         </button>
-                          </div>
-                        </details>
                       </li>
                     );
                   })}
@@ -1464,6 +2671,29 @@ export function TreeGuide() {
               onCloseAchievement={closeAchievementPrompt}
             />
           </div>
+
+          <nav
+            aria-label="Navegación entre árboles"
+            className="flex items-center justify-between rounded-xl border border-white/10 bg-slate-950/45 px-3 py-2 text-white"
+          >
+            <button
+              type="button"
+              onClick={() => moveTree(-1)}
+              className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/75 transition hover:bg-white/10"
+            >
+              ← Anterior
+            </button>
+            <span className="text-xs text-white/40">
+              {currentPosition + 1} / {TREE_COUNT}
+            </span>
+            <button
+              type="button"
+              onClick={() => moveTree(1)}
+              className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/75 transition hover:bg-white/10"
+            >
+              Siguiente →
+            </button>
+          </nav>
 
           <section className="rounded-2xl border border-white/10 bg-slate-950/45 p-4 text-white sm:p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1505,26 +2735,6 @@ export function TreeGuide() {
             <p className="mt-4 whitespace-pre-line text-sm leading-relaxed text-white/75">
               {activeTree.description[language]}
             </p>
-
-            <div className="mt-5 flex items-center justify-between border-t border-white/10 pt-4">
-              <button
-                type="button"
-                onClick={() => moveTree(-1)}
-                className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/75 transition hover:bg-white/10"
-              >
-                ← Anterior
-              </button>
-              <span className="text-xs text-white/40">
-                {currentPosition + 1} / {TREE_COUNT}
-              </span>
-              <button
-                type="button"
-                onClick={() => moveTree(1)}
-                className="rounded-lg border border-white/10 px-3 py-2 text-sm text-white/75 transition hover:bg-white/10"
-              >
-                Siguiente →
-              </button>
-            </div>
           </section>
         </article>
       </div>

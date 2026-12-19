@@ -1,8 +1,11 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { createAntTrail3D } from "./AntTrail3D";
+import { createLadybug3D } from "./Ladybug3D";
 import { createRaven3D } from "./Raven3D";
 import { TreeAchievementPrompt } from "./TreeAchievementPrompt";
+import { TREE_ANT_TRAIL_CONFIG } from "../data/treeHotspotTasks";
 
 const VERTICAL_LIMIT = Math.PI / 2 - 0.08;
 const DRAG_SENSITIVITY = 0.004;
@@ -12,14 +15,19 @@ const INITIAL_DOWNWARD_PITCH = -0.78;
 const INITIAL_VIEW_TRANSITION_MS = 3200;
 const EMPTY_HOTSPOTS = [];
 const NOOP = () => {};
-const ZOOM_LEVELS = [2, 3, 4, 5, 6, 8, 10];
+const ZOOM_LEVELS = [1.5, 2, 3, 4, 5, 6, 8, 10];
 const POINT_EDITOR_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 const MIN_ZOOM_FOV = 5;
+const DEFAULT_TAP_TARGET_SCALE = 1;
+const MIN_TAP_TARGET_SCALE = 0.25;
+const MAX_TAP_TARGET_SCALE = 2.5;
 const HOTSPOT_MODEL_EFFECTS = {
   model_leaf: "leaf",
   model_flower: "bloom",
   model_trunk: "trunk",
   model_raven: "raven",
+  model_ladybug: "ladybug",
+  model_ant_trail: "ant_trail",
 };
 const DEFAULT_RAVEN_ORBIT_SPEED = 0.8;
 
@@ -28,9 +36,33 @@ function getMagnifiedFov(baseFov, magnification) {
   return (2 * Math.atan(Math.tan(halfAngle) / magnification) * 180) / Math.PI;
 }
 
+function getMagnificationFromFov(baseFov, currentFov) {
+  return Math.tan((baseFov * Math.PI) / 360)
+    / Math.tan((currentFov * Math.PI) / 360);
+}
+
+function getTapTargetScale(actionData) {
+  const configuredScale = Number(actionData?.tapTargetScale);
+  return THREE.MathUtils.clamp(
+    Number.isFinite(configuredScale)
+      ? configuredScale
+      : DEFAULT_TAP_TARGET_SCALE,
+    MIN_TAP_TARGET_SCALE,
+    MAX_TAP_TARGET_SCALE
+  );
+}
+
 function getHotspotLabel(hotspot, language) {
   if (typeof hotspot.label === "string") return hotspot.label;
   return hotspot.label[language] ?? hotspot.label.es;
+}
+
+function hasAssignedHotspotAchievement(hotspot) {
+  return hotspot.action_type === "achievement"
+    || (
+      hotspot.action_type.startsWith("model_")
+      && Boolean(hotspot.action_data?.achievement_code)
+    );
 }
 
 function getPanoramaPosition({ u, v }) {
@@ -67,16 +99,26 @@ function createPopObject(
   trackGeometry,
   trackMaterial,
   scale = 1,
-  flightSpeed = 1
+  flightSpeed = 1,
+  orbitRadiusScale = 1,
+  orbitDirection = 1
 ) {
   if (effect === "raven") {
     return createRaven3D(trackGeometry, trackMaterial, {
       orbitRadiusX: 1.5,
       orbitRadiusY: 1.9,
+      orbitRadiusScale,
+      orbitDirection,
       orbitSpeed: DEFAULT_RAVEN_ORBIT_SPEED * flightSpeed,
       spinTurnsPerOrbit: 1,
       scale,
     });
+  }
+  if (effect === "ant_trail") {
+    return createAntTrail3D(trackGeometry, trackMaterial, HOTSPOT_RADIUS);
+  }
+  if (effect === "ladybug") {
+    return createLadybug3D(trackGeometry, trackMaterial);
   }
 
   const group = new THREE.Group();
@@ -155,6 +197,24 @@ function createPopObject(
   }
 
   return group;
+}
+
+function getLadybugRotationRadians(actionData, key, min, max) {
+  const configuredDegrees = Number(actionData?.[key]);
+  const degrees = THREE.MathUtils.clamp(
+    Number.isFinite(configuredDegrees) ? configuredDegrees : 0,
+    min,
+    max
+  );
+  return THREE.MathUtils.degToRad(degrees);
+}
+
+function applyLadybugRotation(effect, actionData) {
+  effect.rotation.set(
+    getLadybugRotationRadians(actionData, "rotationXDeg", -180, 180),
+    getLadybugRotationRadians(actionData, "rotationYDeg", -180, 180),
+    getLadybugRotationRadians(actionData, "rotationDeg", 0, 360)
+  );
 }
 
 export function PanoramaCanvas({
@@ -389,6 +449,8 @@ export function PanoramaCanvas({
     let cameraFrameId = null;
     let isDragging = false;
     let hasDragged = false;
+    const activePointers = new Map();
+    let pinchState = null;
     let pointerStartX = 0;
     let pointerStartY = 0;
     let rotationStartX = 0;
@@ -671,7 +733,7 @@ export function PanoramaCanvas({
       const isInteractive =
         hotspot.action_type === "look"
         || hotspot.action_type === "zoom"
-        || hotspot.action_type === "achievement"
+        || hasAssignedHotspotAchievement(hotspot)
         || databaseRoutesByStartId.has(hotspot.id);
       const configuredIndicator = hotspot.action_data?.indicator
         ?? (hotspot.action_data?.showIndicator === false ? "none" : "pulse");
@@ -732,16 +794,103 @@ export function PanoramaCanvas({
         0.25,
         2.5
       );
+      const configuredOrbitRadiusScale = Number(
+        hotspotObject.hotspot.action_data?.orbitRadiusScale
+      );
+      const ravenOrbitRadiusScale = THREE.MathUtils.clamp(
+        Number.isFinite(configuredOrbitRadiusScale)
+          ? configuredOrbitRadiusScale
+          : 1,
+        0.25,
+        2.5
+      );
+      const configuredOrbitDirection = Number(
+        hotspotObject.hotspot.action_data?.orbitDirection
+      );
+      const ravenOrbitDirection = configuredOrbitDirection === -1 ? -1 : 1;
+      const configuredLadybugScale = Number(
+        hotspotObject.hotspot.action_data?.scale
+      );
+      const ladybugScale = THREE.MathUtils.clamp(
+        Number.isFinite(configuredLadybugScale) ? configuredLadybugScale : 1,
+        0.02,
+        2.5
+      );
+      const configuredModelScale = Number(
+        hotspotObject.hotspot.action_data?.scale
+      );
+      const modelScale = THREE.MathUtils.clamp(
+        Number.isFinite(configuredModelScale) ? configuredModelScale : 1,
+        0.1,
+        2.5
+      );
+      const configuredAntCount = Number(
+        hotspotObject.hotspot.action_data?.antCount
+      );
+      const antCount = THREE.MathUtils.clamp(
+        Number.isFinite(configuredAntCount)
+          ? Math.round(configuredAntCount)
+          : TREE_ANT_TRAIL_CONFIG.defaultCount,
+        TREE_ANT_TRAIL_CONFIG.minCount,
+        TREE_ANT_TRAIL_CONFIG.maxCount
+      );
+      const configuredAntScale = Number(
+        hotspotObject.hotspot.action_data?.antScale
+      );
+      const antScale = THREE.MathUtils.clamp(
+        Number.isFinite(configuredAntScale)
+          ? configuredAntScale
+          : TREE_ANT_TRAIL_CONFIG.defaultScale,
+        TREE_ANT_TRAIL_CONFIG.minScale,
+        TREE_ANT_TRAIL_CONFIG.maxScale
+      );
+      const configuredAntSpeed = Number(
+        hotspotObject.hotspot.action_data?.antSpeed
+      );
+      const antSpeed = THREE.MathUtils.clamp(
+        Number.isFinite(configuredAntSpeed)
+          ? configuredAntSpeed
+          : TREE_ANT_TRAIL_CONFIG.defaultSpeed,
+        TREE_ANT_TRAIL_CONFIG.minSpeed,
+        TREE_ANT_TRAIL_CONFIG.maxSpeed
+      );
       if (hotspotObject.effectType === effectType) {
         hotspotObject.ring.visible = !effectType;
         hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
         if (hotspotObject.effect) hotspotObject.effect.visible = true;
         syncDatabaseHotspotIndicator(hotspotObject);
-        if (effectType === "raven") {
+        if (effectType === "raven" && hotspotObject.effect) {
           hotspotObject.effect.userData.setScale?.(ravenScale);
           hotspotObject.effect.userData.setOrbitSpeed?.(
             DEFAULT_RAVEN_ORBIT_SPEED * ravenFlightSpeed
           );
+          hotspotObject.effect.userData.setOrbitRadiusScale?.(
+            ravenOrbitRadiusScale
+          );
+          hotspotObject.effect.userData.setOrbitDirection?.(
+            ravenOrbitDirection
+          );
+          startRavenFlight(hotspotObject.effect);
+        } else if (effectType === "ladybug" && hotspotObject.effect) {
+          hotspotObject.effect.scale.setScalar(ladybugScale);
+          applyLadybugRotation(
+            hotspotObject.effect,
+            hotspotObject.hotspot.action_data
+          );
+          startRavenFlight(hotspotObject.effect);
+        } else if (effectType === "ant_trail" && hotspotObject.effect) {
+          hotspotObject.effect.userData.setAntCount?.(antCount);
+          hotspotObject.effect.userData.setAntScale?.(antScale);
+          hotspotObject.effect.userData.setAntSpeed?.(antSpeed);
+        } else if (
+          ["leaf", "bloom", "trunk"].includes(effectType)
+          && hotspotObject.effect
+        ) {
+          hotspotObject.effect.scale.setScalar(modelScale);
+        } else if (
+          effectType !== "ant_trail"
+          && hotspotObject.effect?.userData.animateFlight
+        ) {
           startRavenFlight(hotspotObject.effect);
         }
         return;
@@ -767,14 +916,37 @@ export function PanoramaCanvas({
         trackGeometry,
         trackMaterial,
         ravenScale,
-        ravenFlightSpeed
+        ravenFlightSpeed,
+        ravenOrbitRadiusScale,
+        ravenOrbitDirection
       );
-      effect.position.z = 0.65;
+      if (effectType !== "ant_trail") effect.position.z = 0.65;
+      if (effectType === "ladybug") {
+        effect.scale.setScalar(ladybugScale);
+        applyLadybugRotation(
+          effect,
+          hotspotObject.hotspot.action_data
+        );
+      }
+      if (["leaf", "bloom", "trunk"].includes(effectType)) {
+        effect.scale.setScalar(modelScale);
+      }
+      if (effectType === "ant_trail") {
+        effect.userData.setAntCount?.(antCount);
+        effect.userData.setAntScale?.(antScale);
+        effect.userData.setAntSpeed?.(antSpeed);
+      }
       effect.visible = true;
-      hotspotObject.marker.add(effect);
+      if (effectType === "ant_trail") {
+        scene.add(effect);
+      } else {
+        hotspotObject.marker.add(effect);
+      }
       hotspotObject.effect = effect;
       syncDatabaseHotspotIndicator(hotspotObject);
-      if (effectType === "raven") startRavenFlight(effect);
+      if (effect.userData.animateFlight && effectType !== "ant_trail") {
+        startRavenFlight(effect);
+      }
     };
 
     const setDatabaseHotspotPosition = (hotspotId, position) => {
@@ -795,6 +967,86 @@ export function PanoramaCanvas({
         v: position.v,
       };
       scheduleRender();
+    };
+
+    const syncDatabaseAntTrailPaths = () => {
+      databaseHotspotObjects.forEach((originObject, originId) => {
+        const trail = originObject.effect;
+        if (
+          originObject.effectType !== "ant_trail"
+          || !trail?.userData.setPath
+        ) {
+          return;
+        }
+
+        const originPosition = getPanoramaPosition({
+          u: Number(originObject.hotspot.u),
+          v: Number(originObject.hotspot.v),
+        }).normalize();
+        const visitedIds = new Set([originId]);
+        const segments = [];
+        let currentObject = originObject;
+        let currentId = originId;
+        let lastDuration = 850;
+        let lastCurvature = 1;
+        let pathClosed = false;
+
+        for (let index = 0; index <= databaseHotspotObjects.size; index += 1) {
+          const route = databaseRoutesByStartId.get(currentId);
+          const nextObject = route
+            ? databaseHotspotObjects.get(route.to_hotspot_id)
+            : null;
+          if (!nextObject) break;
+
+          const nextId = nextObject.hotspot.id;
+          if (visitedIds.has(nextId) && nextId !== originId) break;
+
+          lastDuration = Number(route.duration_ms) || lastDuration;
+          const configuredCurvature = Number(route.curvature);
+          lastCurvature = Number.isFinite(configuredCurvature)
+            ? configuredCurvature
+            : 1;
+          segments.push({
+            start: getPanoramaPosition({
+              u: Number(currentObject.hotspot.u),
+              v: Number(currentObject.hotspot.v),
+            }).normalize(),
+            end: getPanoramaPosition({
+              u: Number(nextObject.hotspot.u),
+              v: Number(nextObject.hotspot.v),
+            }).normalize(),
+            durationMs: lastDuration,
+            curvature: lastCurvature,
+          });
+
+          if (visitedIds.has(nextId)) {
+            pathClosed = true;
+            break;
+          }
+          visitedIds.add(nextId);
+          currentObject = nextObject;
+          currentId = nextId;
+        }
+
+        if (!pathClosed && segments.length > 0) {
+          segments.push({
+            start: getPanoramaPosition({
+              u: Number(currentObject.hotspot.u),
+              v: Number(currentObject.hotspot.v),
+            }).normalize(),
+            end: originPosition,
+            durationMs: lastDuration,
+            curvature: lastCurvature,
+          });
+        }
+
+        trail.userData.setPath(segments);
+        if (segments.length > 0) {
+          startRavenFlight(trail);
+        } else {
+          stopRavenFlight(trail);
+        }
+      });
     };
 
     const syncDatabaseHotspots = (records) => {
@@ -832,6 +1084,9 @@ export function PanoramaCanvas({
         const existing = databaseHotspotObjects.get(hotspot.id);
         if (existing) {
           existing.hotspot = hotspot;
+          existing.hitTarget.scale.setScalar(
+            getTapTargetScale(hotspot.action_data)
+          );
           setDatabaseHotspotPosition(hotspot.id, {
             u: Number(hotspot.u),
             v: Number(hotspot.v),
@@ -847,7 +1102,7 @@ export function PanoramaCanvas({
           const isActionable =
             hotspot.action_type === "look"
             || hotspot.action_type === "zoom"
-            || hotspot.action_type === "achievement"
+            || hasAssignedHotspotAchievement(hotspot)
             || showEditorMarkersRef.current
             || databaseRoutesByStartId.has(hotspot.id);
           if (isActionable && targetIndex === -1) {
@@ -883,6 +1138,7 @@ export function PanoramaCanvas({
           databaseHitGeometry,
           databaseHitMaterial
         );
+        hitTarget.scale.setScalar(getTapTargetScale(hotspot.action_data));
         hitTarget.userData.databaseHotspotId = hotspot.id;
         marker.add(hitTarget);
 
@@ -962,7 +1218,7 @@ export function PanoramaCanvas({
         if (
           hotspot.action_type === "look"
           || hotspot.action_type === "zoom"
-          || hotspot.action_type === "achievement"
+          || hasAssignedHotspotAchievement(hotspot)
           || showEditorMarkersRef.current
           || databaseRoutesByStartId.has(hotspot.id)
         ) {
@@ -990,6 +1246,7 @@ export function PanoramaCanvas({
         databaseHotspotObjects.delete(hotspotId);
       });
 
+      syncDatabaseAntTrailPaths();
       scheduleRender();
     };
     syncDatabaseHotspotsActionRef.current = syncDatabaseHotspots;
@@ -1337,6 +1594,45 @@ export function PanoramaCanvas({
     };
     zoomAtCurrentViewActionRef.current = zoomAtCurrentView;
 
+    const applyGestureZoom = (magnification, baseView) => {
+      const boundedMagnification = THREE.MathUtils.clamp(
+        magnification,
+        1,
+        10
+      );
+      const originalView = baseView ?? savedCameraView ?? readCameraView();
+      if (!savedCameraView) savedCameraView = originalView;
+
+      camera.fov = THREE.MathUtils.clamp(
+        getMagnifiedFov(originalView.fov, boundedMagnification),
+        MIN_ZOOM_FOV,
+        originalView.fov
+      );
+      camera.updateProjectionMatrix();
+
+      if (boundedMagnification <= 1.005) {
+        camera.fov = originalView.fov;
+        camera.updateProjectionMatrix();
+        savedCameraView = null;
+        activeZoomHotspotId = null;
+        setIsZoomed(false);
+        setZoomLevel(2);
+        setZoomPanoramaLayer(false);
+      } else {
+        setIsZoomed(true);
+        setZoomPanoramaLayer(true);
+        const nearestZoomLevel = ZOOM_LEVELS.reduce((nearest, level) =>
+          Math.abs(level - boundedMagnification) < Math.abs(nearest - boundedMagnification)
+            ? level
+            : nearest
+        , ZOOM_LEVELS[0]);
+        setZoomLevel(nearestZoomLevel);
+      }
+
+      scheduleRender();
+      return boundedMagnification;
+    };
+
     const zoomToHotspot = (hotspot) => {
       if (activeZoomHotspotId === hotspot.id) {
         restoreZoom();
@@ -1365,7 +1661,7 @@ export function PanoramaCanvas({
     };
 
     const activateDatabaseHotspot = (hotspot) => {
-      if (hotspot.action_type === "achievement") {
+      if (hasAssignedHotspotAchievement(hotspot)) {
         achievementRequestActionRef.current(hotspot);
         return;
       }
@@ -1376,7 +1672,10 @@ export function PanoramaCanvas({
         ? databaseHotspotObjects.get(route.to_hotspot_id)
         : null;
       if (route && destinationHotspotObject) {
-        if (sourceHotspotObject?.effect) {
+        if (
+          sourceHotspotObject?.effect
+          && sourceHotspotObject.effectType !== "ant_trail"
+        ) {
           moveModelToDestination(
             sourceHotspotObject,
             destinationHotspotObject,
@@ -1568,8 +1867,70 @@ export function PanoramaCanvas({
       };
     };
 
+    const getPinchDistance = () => {
+      const [first, second] = [...activePointers.values()].slice(0, 2);
+      if (!first || !second) return 0;
+      return Math.hypot(second.x - first.x, second.y - first.y);
+    };
+
+    const releaseTrackedPointers = () => {
+      activePointers.forEach((_, pointerId) => {
+        if (renderer.domElement.hasPointerCapture(pointerId)) {
+          renderer.domElement.releasePointerCapture(pointerId);
+        }
+      });
+      activePointers.clear();
+    };
+
+    const startPinchZoom = () => {
+      if (cameraFrameId !== null) {
+        cancelAnimationFrame(cameraFrameId);
+        cameraFrameId = null;
+      }
+      if (draggedDatabaseHotspot && dragOriginalPosition) {
+        setDatabaseHotspotPosition(
+          draggedDatabaseHotspot.id,
+          dragOriginalPosition
+        );
+      }
+      draggedDatabaseHotspot = null;
+      dragOriginalPosition = null;
+      dragLatestPosition = null;
+      isDragging = false;
+      hasDragged = true;
+
+      const baseView = savedCameraView ?? readCameraView();
+      if (!savedCameraView) savedCameraView = baseView;
+      const initialDistance = Math.max(getPinchDistance(), 1);
+      const initialMagnification = THREE.MathUtils.clamp(
+        getMagnificationFromFov(baseView.fov, camera.fov),
+        1,
+        10
+      );
+      pinchState = {
+        baseView,
+        initialDistance,
+        initialMagnification,
+        magnification: initialMagnification,
+      };
+    };
+
     const onPointerDown = (event) => {
-      if (event.isPrimary === false) return;
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (activePointers.size >= 2) return;
+
+      activePointers.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+      renderer.domElement.setPointerCapture(event.pointerId);
+
+      if (activePointers.size === 2) {
+        startPinchZoom();
+        renderer.domElement.style.cursor = "zoom-in";
+        return;
+      }
+
       if (cameraFrameId !== null) {
         cancelAnimationFrame(cameraFrameId);
         cameraFrameId = null;
@@ -1590,11 +1951,35 @@ export function PanoramaCanvas({
       pointerStartY = event.clientY;
       rotationStartX = camera.rotation.x;
       rotationStartY = camera.rotation.y;
-      renderer.domElement.setPointerCapture(event.pointerId);
       renderer.domElement.style.cursor = "grabbing";
     };
 
     const onPointerMove = (event) => {
+      if (activePointers.has(event.pointerId)) {
+        activePointers.set(event.pointerId, {
+          x: event.clientX,
+          y: event.clientY,
+        });
+      }
+
+      if (pinchState && activePointers.size >= 2) {
+        const distance = getPinchDistance();
+        if (distance > 0) {
+          const magnification = THREE.MathUtils.clamp(
+            pinchState.initialMagnification
+              * distance
+              / pinchState.initialDistance,
+            1,
+            10
+          );
+          pinchState.magnification = applyGestureZoom(
+            magnification,
+            pinchState.baseView
+          );
+        }
+        return;
+      }
+
       if (!isDragging) {
         const databaseHotspot = getDatabaseHotspotAtPointer(event);
         const hotspot = databaseHotspot || getHotspotAtPointer(event);
@@ -1701,13 +2086,74 @@ export function PanoramaCanvas({
       }
     };
 
-    const onPointerUp = (event) => endPointer(event, true);
-    const onPointerCancel = (event) => endPointer(event, false);
+    const endPinch = () => {
+      const finalMagnification = pinchState?.magnification ?? 1;
+      pinchState = null;
+      isDragging = false;
+      hasDragged = false;
+      draggedDatabaseHotspot = null;
+      dragOriginalPosition = null;
+      dragLatestPosition = null;
+      releaseTrackedPointers();
+      if (finalMagnification <= 1.005) {
+        savedCameraView = null;
+        activeZoomHotspotId = null;
+      }
+      renderer.domElement.style.cursor = pointEditorRef.current
+        ? "crosshair"
+        : "grab";
+      scheduleRender();
+    };
+
+    const onPointerUp = (event) => {
+      if (!activePointers.has(event.pointerId)) return;
+      if (pinchState) {
+        endPinch();
+        return;
+      }
+      activePointers.delete(event.pointerId);
+      endPointer(event, true);
+    };
+
+    const onPointerCancel = (event) => {
+      if (!activePointers.has(event.pointerId)) return;
+      if (pinchState) {
+        endPinch();
+        return;
+      }
+      activePointers.delete(event.pointerId);
+      endPointer(event, false);
+    };
+
+    const onWheel = (event) => {
+      event.preventDefault();
+      if (pinchState || activePointers.size >= 2) return;
+      if (cameraFrameId !== null) {
+        cancelAnimationFrame(cameraFrameId);
+        cameraFrameId = null;
+      }
+
+      const baseView = savedCameraView ?? readCameraView();
+      const currentMagnification = THREE.MathUtils.clamp(
+        getMagnificationFromFov(baseView.fov, camera.fov),
+        1,
+        10
+      );
+      const normalizedDelta = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? event.deltaY * 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? event.deltaY * window.innerHeight
+          : event.deltaY;
+      const nextMagnification =
+        currentMagnification * Math.exp(-normalizedDelta * 0.001);
+      applyGestureZoom(nextMagnification, baseView);
+    };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
     renderer.domElement.addEventListener("pointercancel", onPointerCancel);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
 
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(mount);
@@ -1857,6 +2303,7 @@ export function PanoramaCanvas({
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerCancel);
+      renderer.domElement.removeEventListener("wheel", onWheel);
 
       texture.dispose();
       colorTexture?.dispose();
@@ -1903,45 +2350,74 @@ export function PanoramaCanvas({
         <div ref={mountRef} className="absolute inset-0" />
 
         {loadState === "ready" && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10 grid place-items-center"
+          >
+            <div
+              className={`relative aspect-square rounded-full transition-all duration-500 ease-out ${
+                isZoomed
+                  ? "scale-100 opacity-100"
+                  : "scale-[0.94] opacity-0"
+              }`}
+              style={{
+                width: "min(76vw, 76vh, 34rem)",
+                height: "min(76vw, 76vh, 34rem)",
+              }}
+            >
+              <div className="absolute -inset-1 rounded-full border border-emerald-100/45 shadow-[0_0_0_1px_rgba(15,23,42,0.8),0_0_26px_rgba(94,234,212,0.28)]" />
+              <div className="absolute inset-0 rounded-full border-[5px] border-white/30 bg-gradient-to-br from-cyan-100/10 via-transparent to-emerald-100/10 shadow-[inset_0_0_24px_rgba(255,255,255,0.12),inset_0_0_2px_2px_rgba(15,23,42,0.32)]" />
+              <div className="absolute inset-[7px] rounded-full border border-cyan-50/35" />
+              <div className="absolute inset-[12px] rounded-full border border-white/10" />
+              <div className="absolute inset-[9px] rounded-full bg-[radial-gradient(ellipse_at_32%_20%,rgba(255,255,255,0.16),transparent_28%),linear-gradient(135deg,rgba(236,254,255,0.07),transparent_42%,rgba(45,212,191,0.06))] mix-blend-screen" />
+              <div className="absolute left-[15%] top-[14%] h-[16%] w-[39%] rotate-[-38deg] rounded-full bg-gradient-to-r from-transparent via-white/20 to-transparent blur-[2px]" />
+              <div className="absolute right-[20%] top-[17%] h-2 w-2 rounded-full bg-white/60 shadow-[0_0_12px_rgba(255,255,255,0.85)]" />
+              <div className="absolute left-1/2 top-[3%] h-3 w-px -translate-x-1/2 bg-cyan-50/55" />
+              <div className="absolute bottom-[3%] left-1/2 h-3 w-px -translate-x-1/2 bg-cyan-50/35" />
+              <div className="absolute left-[3%] top-1/2 h-px w-3 -translate-y-1/2 bg-cyan-50/35" />
+              <div className="absolute right-[3%] top-1/2 h-px w-3 -translate-y-1/2 bg-cyan-50/35" />
+            </div>
+          </div>
+        )}
+
+        {loadState === "ready" && (
           <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-2">
-            {!showEditorMarkers && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (isZoomed) {
-                    restoreZoomActionRef.current();
-                  } else {
-                    zoomAtCurrentViewActionRef.current(2);
-                  }
-                }}
-                aria-label={
-                  isZoomed
-                    ? "Cerrar catalejo y restaurar vista"
-                    : "Abrir catalejo hacia donde apunta la vista"
+            <button
+              type="button"
+              onClick={() => {
+                if (isZoomed) {
+                  restoreZoomActionRef.current();
+                } else {
+                  zoomAtCurrentViewActionRef.current(zoomLevel);
                 }
-                title={isZoomed ? "Cerrar catalejo" : "Abrir catalejo"}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
-                  isZoomed
-                    ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
-                    : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
-                }`}
+              }}
+              aria-label={
+                isZoomed
+                  ? "Cerrar lupa y restaurar vista"
+                  : "Abrir lupa hacia donde apunta la vista"
+              }
+              title={isZoomed ? "Cerrar lupa" : "Abrir lupa"}
+              className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
+                isZoomed
+                  ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
+                  : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
+              }`}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-5 w-5 sm:h-6 sm:w-6"
               >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="h-5 w-5 sm:h-6 sm:w-6"
-                >
-                  <circle cx="10.8" cy="10.8" r="6.8" />
-                  <path d="m16 16 5 5" />
-                  {isZoomed
-                    ? <path d="M7.5 10.8h6.6" />
-                    : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
-                </svg>
-              </button>
-            )}
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 5 5" />
+                {isZoomed
+                  ? <path d="M7.5 10.8h6.6" />
+                  : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
+              </svg>
+            </button>
             {hasColorPanorama && (
               <button
                 type="button"
@@ -2089,7 +2565,9 @@ export function PanoramaCanvas({
 
           {!activeHotspot && (
             <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-center text-xs text-white/90 backdrop-blur">
-              Tocá un punto para descubrir un detalle
+              {language === "es"
+                ? "Tocá un punto · pellizcá o usá la rueda para zoom"
+                : "Tap a point · pinch or scroll to zoom"}
             </p>
           )}
         </>
@@ -2190,22 +2668,29 @@ export function PanoramaCanvas({
         achievement={achievementPrompt?.achievement}
         status={achievementPrompt?.status}
         error={achievementPrompt?.error}
+        portalTarget={isFullscreen ? viewportRef.current : document.body}
+        isFullscreen={isFullscreen}
         onAccept={onAcceptAchievement}
         onReject={onCloseAchievement}
         onClose={onCloseAchievement}
       />
       </section>
-      {isZoomed && loadState === "ready" && !showEditorMarkers && (
-        <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 bg-slate-950/65 p-1.5 text-white sm:gap-2 sm:rounded-xl sm:p-2">
+      {isZoomed && loadState === "ready" && (
+        <div
+          role="group"
+          aria-label="Niveles de aumento del catalejo"
+          className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 bg-slate-950/65 p-1.5 text-white sm:gap-2 sm:rounded-xl sm:p-2"
+        >
           <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
             <span className="px-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/60 sm:px-1 sm:text-[10px]">
-              Zoom
+              Aumento
             </span>
             {ZOOM_LEVELS.map((level) => (
               <button
                 key={level}
                 type="button"
                 aria-pressed={zoomLevel === level}
+                aria-label={`Ampliación ${level}×`}
                 onClick={() => zoomLevelActionRef.current(level)}
                 className={`rounded-lg px-2 py-1 text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:px-2.5 sm:py-1.5 sm:text-xs ${
                   zoomLevel === level

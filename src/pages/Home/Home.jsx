@@ -753,6 +753,45 @@ export function Home() {
 
       {/* CONTENT */}
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <section
+          aria-labelledby="trees-360-title"
+          className="scroll-mt-6 py-6 sm:py-8"
+        >
+          <Link
+            to="/play/trees"
+            className="group relative block overflow-hidden rounded-3xl border border-emerald-200/20 bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950 p-5 shadow-xl shadow-emerald-950/30 transition hover:border-emerald-200/40 hover:shadow-2xl sm:p-7"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-4 -top-8 select-none text-[9rem] opacity-[0.12] transition duration-300 group-hover:rotate-6 group-hover:scale-105 sm:-right-1 sm:-top-12 sm:text-[12rem]"
+            >
+              🌳
+            </div>
+            <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="max-w-2xl">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200/70">
+                  Exploración interactiva · 360°
+                </p>
+                <h2
+                  id="trees-360-title"
+                  className="mt-2 text-2xl font-bold text-white sm:text-3xl"
+                >
+                  Árboles del mundo
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-white/65 sm:text-base">
+                  Recorré panoramas inmersivos, descubrí especies sorprendentes y explorá cada árbol a tu ritmo.
+                </p>
+              </div>
+              <span className="inline-flex w-fit shrink-0 items-center gap-2 rounded-xl border border-emerald-100/20 bg-emerald-300/10 px-4 py-3 text-sm font-bold text-emerald-50 transition group-hover:bg-emerald-300/20">
+                Explorar árboles
+                <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">
+                  →
+                </span>
+              </span>
+            </div>
+          </Link>
+        </section>
+
         {(loading || authLoading) && (
           <div className="flex flex-col items-center gap-4 py-16">
             <LoaderHamster />

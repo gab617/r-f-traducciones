@@ -1,10 +1,13 @@
 /* eslint-disable react/prop-types */
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export function TreeAchievementPrompt({
   achievement,
   status = "confirm",
   error = "",
+  portalTarget,
+  isFullscreen = false,
   onAccept,
   onReject,
   onClose,
@@ -32,13 +35,17 @@ export function TreeAchievementPrompt({
   const isComplete =
     status === "awarded" || status === "already" || status === "unavailable";
 
-  return (
-    <div className="absolute inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6">
+  return createPortal(
+    <div
+      className={`${
+        isFullscreen ? "absolute" : "fixed"
+      } inset-0 z-[110] flex items-center justify-center overflow-y-auto overscroll-contain bg-slate-950/75 p-3 backdrop-blur-sm sm:p-6`}
+    >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="tree-achievement-title"
-        className="my-auto max-h-[85%] w-full max-w-sm overflow-y-auto rounded-2xl border border-emerald-200/20 bg-gradient-to-br from-emerald-950 via-slate-950 to-slate-900 p-4 text-white shadow-2xl sm:p-5"
+        className="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-emerald-200/20 bg-gradient-to-br from-emerald-950 via-slate-950 to-slate-900 p-4 text-white shadow-2xl sm:max-h-[calc(100dvh-3rem)] sm:p-5"
       >
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200/70">
           Logro de exploración
@@ -106,6 +113,7 @@ export function TreeAchievementPrompt({
           )}
         </div>
       </section>
-    </div>
+    </div>,
+    portalTarget ?? document.body
   );
 }
