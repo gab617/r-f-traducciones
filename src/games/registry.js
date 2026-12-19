@@ -33,4 +33,12 @@ export const GAMES = [
     bgColor: "from-emerald-600 to-teal-500",
     route: "/play/aventura",
   },
+  {
+    id: "worlds",
+    name: "Árboles 360°",
+    description: "Recorré especies de distintas regiones y descubrí sus historias.",
+    icon: "🌲",
+    bgColor: "from-teal-700 to-emerald-500",
+    route: "/play/trees",
+  },
 ];

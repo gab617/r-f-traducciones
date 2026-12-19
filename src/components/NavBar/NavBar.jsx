@@ -21,6 +21,11 @@ const COSMOS_LINKS = [
   { to: "/play/cosmos/luna", icon: "🌙", label: "Luna" },
 ];
 
+const WORLDS_LINKS = [
+  { to: "/", icon: "/homeimg.png", label: "Inicio", end: true },
+  { to: "/play/trees", icon: "🌳", label: "Árboles", end: true },
+];
+
 const VOCAB_LINKS = [
   { to: "/", icon: "/homeimg.png", label: "Inicio" },
   { to: "/categorias", icon: "/categs.png", label: "Categorías" },
@@ -34,6 +39,9 @@ function getLinks(pathname) {
   if (pathname === "/") return HOME_LINKS;
   if (pathname.startsWith("/play/cosmos")) return COSMOS_LINKS;
   if (pathname.startsWith("/play/aventura")) return AVENTURA_LINKS;
+  if (pathname.startsWith("/play/worlds") || pathname.startsWith("/play/trees")) {
+    return WORLDS_LINKS;
+  }
   if (VOCAB_ROUTES.some((r) => pathname.startsWith(r))) return VOCAB_LINKS;
   return DEFAULT;
 }

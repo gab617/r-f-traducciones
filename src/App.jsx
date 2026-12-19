@@ -14,6 +14,8 @@ import { SolarSystem } from "./games/cosmos/SolarSystem";
 import { MoonPhases } from "./games/cosmos/MoonPhases";
 import { Aventura } from "./games/aventura/Aventura";
 import { AventuraBoard } from "./games/aventura/AventuraBoard";
+import { WorldExplorer } from "./games/worlds/WorldExplorer";
+import { TreeGuide } from "./games/worlds/TreeGuide";
 
 function TopBarContent() {
   const { user, sessionPoints, rachaSession, mathSessionPoints, mathRachaSession } = useContext(AppContext);
@@ -24,8 +26,10 @@ function TopBarContent() {
   const isMath = location.pathname === "/play/math";
   const isCosmos = location.pathname.startsWith("/play/cosmos");
   const isAventura = location.pathname.startsWith("/play/aventura");
+  const isWorld = location.pathname.startsWith("/play/worlds");
+  const isTreeGuide = location.pathname.startsWith("/play/trees");
 
-  if (isCosmos) {
+  if (isCosmos || isWorld || isTreeGuide) {
     return null;
   }
 
@@ -96,6 +100,9 @@ function App() {
           <Route path="/play/aventura" element={<Aventura />}>
             <Route index element={<AventuraBoard />} />
           </Route>
+          <Route path="/play/worlds/:worldId" element={<WorldExplorer />} />
+          <Route path="/play/trees" element={<TreeGuide />} />
+          <Route path="/play/trees/:treeId" element={<TreeGuide />} />
           <Route path="/acierts" element={<Aciertos />} />
           <Route path="/translations" element={<Traducciones />} />
         </Routes>

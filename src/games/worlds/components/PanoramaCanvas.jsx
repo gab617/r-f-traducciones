@@ -1,0 +1,2134 @@
+/* eslint-disable react/prop-types */
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { createRaven3D } from "./Raven3D";
+import { TreeAchievementPrompt } from "./TreeAchievementPrompt";
+
+const VERTICAL_LIMIT = Math.PI / 2 - 0.08;
+const DRAG_SENSITIVITY = 0.004;
+const TAP_DRAG_THRESHOLD = 9;
+const HOTSPOT_RADIUS = 8.7;
+const INITIAL_DOWNWARD_PITCH = -0.78;
+const INITIAL_VIEW_TRANSITION_MS = 3200;
+const EMPTY_HOTSPOTS = [];
+const NOOP = () => {};
+const ZOOM_LEVELS = [2, 3, 4, 5, 6, 8, 10];
+const MIN_ZOOM_FOV = 5;
+const HOTSPOT_MODEL_EFFECTS = {
+  model_leaf: "leaf",
+  model_flower: "bloom",
+  model_trunk: "trunk",
+  model_raven: "raven",
+};
+const DEFAULT_RAVEN_ORBIT_SPEED = 0.8;
+
+function getMagnifiedFov(baseFov, magnification) {
+  const halfAngle = (baseFov * Math.PI) / 360;
+  return (2 * Math.atan(Math.tan(halfAngle) / magnification) * 180) / Math.PI;
+}
+
+function getHotspotLabel(hotspot, language) {
+  if (typeof hotspot.label === "string") return hotspot.label;
+  return hotspot.label[language] ?? hotspot.label.es;
+}
+
+function getPanoramaPosition({ u, v }) {
+  const phi = u * Math.PI * 2;
+  const theta = v * Math.PI;
+  return new THREE.Vector3(
+    -Math.cos(phi) * Math.sin(theta),
+    Math.cos(theta),
+    Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function drawHotspotNumber(canvas, number) {
+  const context = canvas.getContext("2d");
+  if (!context) return;
+
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.beginPath();
+  context.arc(64, 64, 57, 0, Math.PI * 2);
+  context.fillStyle = "rgba(2, 6, 23, 0.94)";
+  context.fill();
+  context.lineWidth = 6;
+  context.strokeStyle = "#a7f3d0";
+  context.stroke();
+  context.font = "700 43px sans-serif";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#ffffff";
+  context.fillText(String(number).padStart(2, "0"), 64, 65);
+}
+
+function createPopObject(
+  effect,
+  trackGeometry,
+  trackMaterial,
+  scale = 1,
+  flightSpeed = 1
+) {
+  if (effect === "raven") {
+    return createRaven3D(trackGeometry, trackMaterial, {
+      orbitRadiusX: 1.5,
+      orbitRadiusY: 1.9,
+      orbitSpeed: DEFAULT_RAVEN_ORBIT_SPEED * flightSpeed,
+      spinTurnsPerOrbit: 1,
+      scale,
+    });
+  }
+
+  const group = new THREE.Group();
+  const addMesh = (
+    geometry,
+    color,
+    position,
+    scale,
+    rotation = [0, 0, 0],
+    parent = group
+  ) => {
+    const material = trackMaterial(
+      new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+    );
+    const mesh = new THREE.Mesh(trackGeometry(geometry), material);
+    mesh.position.set(...position);
+    mesh.scale.set(...scale);
+    mesh.rotation.set(...rotation);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  if (effect === "trunk") {
+    addMesh(
+      new THREE.CylinderGeometry(0.22, 0.28, 0.48, 12),
+      0x9a6b45,
+      [0, 0, 0.12],
+      [1, 1, 1],
+      [Math.PI / 2, 0, 0]
+    );
+    addMesh(
+      new THREE.CircleGeometry(0.23, 16),
+      0xf0d4a3,
+      [0, 0, 0.38],
+      [1, 1, 1]
+    );
+    addMesh(
+      new THREE.TorusGeometry(0.14, 0.018, 6, 18),
+      0x7f5335,
+      [0, 0, 0.4],
+      [1, 1, 1]
+    );
+  } else if (effect === "leaf") {
+    const leafPositions = [
+      [-0.16, -0.02, 0.02],
+      [0.12, -0.04, 0.04],
+      [0, 0.15, 0.06],
+    ];
+    leafPositions.forEach((position, index) => {
+      addMesh(
+        new THREE.SphereGeometry(1, 10, 7),
+        index === 1 ? 0x9acb74 : 0x6fa45b,
+        position,
+        [0.1, 0.28, 0.045],
+        [0, 0, (index - 1) * 0.7]
+      );
+    });
+  } else {
+    const petalCount = 5;
+    for (let index = 0; index < petalCount; index += 1) {
+      const angle = (index / petalCount) * Math.PI * 2;
+      addMesh(
+        new THREE.SphereGeometry(1, 10, 7),
+        0xfff1d2,
+        [Math.cos(angle) * 0.16, Math.sin(angle) * 0.16, 0.04],
+        [0.1, 0.2, 0.07],
+        [0, 0, angle + Math.PI / 2]
+      );
+    }
+    addMesh(
+      new THREE.SphereGeometry(1, 12, 8),
+      0xf5c84c,
+      [0, 0, 0.12],
+      [0.11, 0.11, 0.11]
+    );
+  }
+
+  return group;
+}
+
+export function PanoramaCanvas({
+  panorama,
+  colorPanorama = null,
+  title,
+  hotspots = EMPTY_HOTSPOTS,
+  language = "es",
+  pointEditor = false,
+  showEditorMarkers = false,
+  databaseHotspots = EMPTY_HOTSPOTS,
+  databaseRoutes = EMPTY_HOTSPOTS,
+  onCapturePoint = NOOP,
+  onAchievementRequest = NOOP,
+  onMovePoint = NOOP,
+  achievementPrompt = null,
+  onAcceptAchievement = NOOP,
+  onCloseAchievement = NOOP,
+}) {
+  const viewportRef = useRef(null);
+  const mountRef = useRef(null);
+  const hotspotActionRef = useRef(() => {});
+  const capturePointActionRef = useRef(onCapturePoint);
+  const achievementRequestActionRef = useRef(onAchievementRequest);
+  const movePointActionRef = useRef(onMovePoint);
+  const restoreZoomActionRef = useRef(NOOP);
+  const zoomLevelActionRef = useRef(NOOP);
+  const zoomAtCurrentViewActionRef = useRef(NOOP);
+  const revealColorActionRef = useRef(NOOP);
+  const databaseHotspotsRef = useRef(databaseHotspots);
+  const databaseRoutesRef = useRef(databaseRoutes);
+  const syncDatabaseHotspotsActionRef = useRef(NOOP);
+  const syncDatabaseRoutesActionRef = useRef(NOOP);
+  const pointEditorRef = useRef(pointEditor);
+  const showEditorMarkersRef = useRef(showEditorMarkers);
+  const syncEditorMarkersActionRef = useRef(NOOP);
+  const rendererElementRef = useRef(null);
+  capturePointActionRef.current = onCapturePoint;
+  achievementRequestActionRef.current = onAchievementRequest;
+  movePointActionRef.current = onMovePoint;
+  databaseHotspotsRef.current = databaseHotspots;
+  databaseRoutesRef.current = databaseRoutes;
+  pointEditorRef.current = pointEditor;
+  showEditorMarkersRef.current = showEditorMarkers;
+  const [loadState, setLoadState] = useState("loading");
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState("");
+  const [activeHotspotId, setActiveHotspotId] = useState(null);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const [zoomLevel, setZoomLevel] = useState(2);
+  const [hasColorPanorama, setHasColorPanorama] = useState(false);
+  const [isColorRevealed, setIsColorRevealed] = useState(false);
+  const activeHotspot = hotspots.find((hotspot) => hotspot.id === activeHotspotId);
+
+  useEffect(() => {
+    const syncFullscreenState = () => {
+      setIsFullscreen(document.fullscreenElement === viewportRef.current);
+    };
+
+    document.addEventListener("fullscreenchange", syncFullscreenState);
+    return () => {
+      document.removeEventListener("fullscreenchange", syncFullscreenState);
+    };
+  }, []);
+
+  const toggleFullscreen = async () => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    setFullscreenError("");
+    try {
+      if (document.fullscreenElement === viewport) {
+        await document.exitFullscreen();
+      } else {
+        await viewport.requestFullscreen();
+      }
+    } catch {
+      setFullscreenError("No se pudo cambiar el modo de pantalla completa.");
+    }
+  };
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return undefined;
+
+    setLoadState("loading");
+    setActiveHotspotId(null);
+    setIsZoomed(false);
+    setZoomLevel(2);
+    setHasColorPanorama(false);
+    setIsColorRevealed(false);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = -Math.PI / 2;
+    camera.rotation.x = INITIAL_DOWNWARD_PITCH;
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: false,
+        powerPreference: "low-power",
+      });
+    } catch {
+      setLoadState("webgl-error");
+      return undefined;
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+    renderer.domElement.className = "world-panorama-canvas";
+    renderer.domElement.setAttribute("role", "img");
+    renderer.domElement.setAttribute("aria-label", title);
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.cursor = pointEditorRef.current
+      ? "crosshair"
+      : "grab";
+    rendererElementRef.current = renderer.domElement;
+    mount.appendChild(renderer.domElement);
+
+    const geometries = new Set();
+    const materials = new Set();
+    const textures = new Set();
+    const trackGeometry = (geometry) => {
+      geometries.add(geometry);
+      return geometry;
+    };
+    const trackMaterial = (material) => {
+      materials.add(material);
+      return material;
+    };
+    const trackTexture = (texture) => {
+      textures.add(texture);
+      return texture;
+    };
+
+    const sphereGeometry = trackGeometry(
+      new THREE.SphereGeometry(10, 48, 32)
+    );
+    const sphereMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+      })
+    );
+    const panoramaSphere = new THREE.Mesh(sphereGeometry, sphereMaterial);
+    scene.add(panoramaSphere);
+    let colorPanoramaSphere = null;
+    let colorPanoramaMaterial = null;
+    let hasColorPanoramaTexture = false;
+    let colorRevealProgress = 0;
+    let colorRevealTarget = null;
+    let isZoomLayerActive = false;
+    if (colorPanorama) {
+      colorPanoramaMaterial = trackMaterial(
+        new THREE.ShaderMaterial({
+          uniforms: {
+            colorMap: { value: null },
+            viewportSize: { value: new THREE.Vector2(1, 1) },
+            lensRadius: { value: 1 },
+            featherSize: { value: 1 },
+            revealProgress: { value: 0 },
+            zoomReveal: { value: 0 },
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform sampler2D colorMap;
+            uniform vec2 viewportSize;
+            uniform float lensRadius;
+            uniform float featherSize;
+            uniform float revealProgress;
+            uniform float zoomReveal;
+            varying vec2 vUv;
+            void main() {
+              float distanceFromCenter = distance(
+                gl_FragCoord.xy,
+                viewportSize * 0.5
+              );
+              float lensAlpha = zoomReveal * (
+                1.0 - smoothstep(
+                  lensRadius - featherSize,
+                  lensRadius + featherSize,
+                  distanceFromCenter
+                )
+              );
+              float alpha = max(lensAlpha, revealProgress);
+              if (alpha <= 0.0) discard;
+              vec3 color = sRGBTransferEOTF(
+                texture2D(colorMap, vUv)
+              ).rgb;
+              float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+              color = mix(vec3(luminance), color, 1.8);
+              color = (color - 0.5) * 1.12 + 0.53;
+              gl_FragColor = vec4(clamp(color, 0.0, 1.0), alpha);
+              #include <tonemapping_fragment>
+              #include <colorspace_fragment>
+            }
+          `,
+          side: THREE.BackSide,
+          transparent: true,
+          depthWrite: false,
+        })
+      );
+      colorPanoramaSphere = new THREE.Mesh(
+        trackGeometry(new THREE.SphereGeometry(10.02, 48, 32)),
+        colorPanoramaMaterial
+      );
+      colorPanoramaSphere.visible = false;
+      scene.add(colorPanoramaSphere);
+    }
+
+    let disposed = false;
+    let isPanoramaReady = false;
+    let isVisible = true;
+    let frameId = null;
+    let popFrameId = null;
+    let modelAnimationFrameId = null;
+    let cameraFrameId = null;
+    let isDragging = false;
+    let hasDragged = false;
+    let pointerStartX = 0;
+    let pointerStartY = 0;
+    let rotationStartX = 0;
+    let rotationStartY = 0;
+    let draggedDatabaseHotspot = null;
+    let dragOriginalPosition = null;
+    let dragLatestPosition = null;
+    let currentHotspotId = null;
+    let currentInitialViewId = null;
+    let pendingInitialView = null;
+    const activeRavenEffects = new Set();
+    const activeIndicatorObjects = new Set();
+    const movingModelEffects = new Map();
+    let savedCameraView = null;
+    let activeZoomHotspotId = null;
+    const setZoomPanoramaLayer = (zoomed) => {
+      isZoomLayerActive = zoomed;
+      if (colorPanoramaMaterial) {
+        colorPanoramaMaterial.uniforms.zoomReveal.value = zoomed ? 1 : 0;
+      }
+      if (colorPanoramaSphere) {
+        colorPanoramaSphere.visible =
+          hasColorPanoramaTexture
+          && (
+            zoomed
+            || colorRevealProgress > 0
+            || colorRevealTarget === 1
+          );
+      }
+      databaseHotspotObjects.forEach(syncDatabaseHotspotIndicator);
+      scheduleRender();
+    };
+
+    const hotspotTargets = [];
+    const hotspotObjects = new Map();
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    const scheduleRender = () => {
+      if (disposed || !isVisible || frameId !== null) return;
+      frameId = requestAnimationFrame(() => {
+        frameId = null;
+        if (!disposed && isVisible) renderer.render(scene, camera);
+      });
+    };
+
+    let colorRevealStartedAt = 0;
+    let colorRevealStartProgress = 0;
+    const startColorRevealTransition = (target) => {
+      if (!hasColorPanoramaTexture || !colorPanoramaMaterial) return;
+      colorRevealTarget = target;
+      colorRevealStartProgress = colorRevealProgress;
+      colorRevealStartedAt = performance.now();
+      colorPanoramaSphere.visible = true;
+      if (modelAnimationFrameId === null && isVisible) {
+        modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
+      }
+    };
+
+    revealColorActionRef.current = () => {
+      const currentTarget = colorRevealTarget
+        ?? (colorRevealProgress >= 0.5 ? 1 : 0);
+      const nextTarget = currentTarget === 1 ? 0 : 1;
+      setIsColorRevealed(nextTarget === 1);
+      startColorRevealTransition(nextTarget);
+    };
+
+    const stopRavenFlight = (effectObject) => {
+      if (effectObject) {
+        activeRavenEffects.delete(effectObject);
+      } else {
+        activeRavenEffects.clear();
+      }
+
+      if (
+        activeRavenEffects.size === 0
+        && movingModelEffects.size === 0
+        && activeIndicatorObjects.size === 0
+        && colorRevealTarget === null
+        && modelAnimationFrameId !== null
+      ) {
+        cancelAnimationFrame(modelAnimationFrameId);
+        modelAnimationFrameId = null;
+      }
+    };
+
+    const animateModelEffects = (now) => {
+      if (
+        disposed
+        || !isVisible
+        || (
+          activeRavenEffects.size === 0
+          && movingModelEffects.size === 0
+          && activeIndicatorObjects.size === 0
+          && colorRevealTarget === null
+        )
+      ) {
+        modelAnimationFrameId = null;
+        return;
+      }
+
+      movingModelEffects.forEach((movement, effectObject) => {
+        if (movement.pausedAt !== null) return;
+
+        const elapsed = now - movement.startedAt;
+        const progress = Math.min(elapsed / movement.duration, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        const inverse = 1 - eased;
+        effectObject.position.set(
+          inverse * inverse * movement.start.x
+            + 2 * inverse * eased * movement.control.x
+            + eased * eased * movement.end.x,
+          inverse * inverse * movement.start.y
+            + 2 * inverse * eased * movement.control.y
+            + eased * eased * movement.end.y,
+          inverse * inverse * movement.start.z
+            + 2 * inverse * eased * movement.control.z
+            + eased * eased * movement.end.z
+        );
+        effectObject.quaternion
+          .copy(movement.startQuaternion)
+          .slerp(movement.endQuaternion, eased);
+
+        if (progress >= 1) {
+          if (movement.ravenRoute) {
+            advanceRavenRoute(effectObject, movement);
+          } else {
+            movingModelEffects.delete(effectObject);
+            effectObject.userData.setTraveling?.(false);
+          }
+        }
+      });
+
+      activeRavenEffects.forEach((effectObject) => {
+        const animateFlight = effectObject.userData.animateFlight;
+        if (animateFlight) {
+          animateFlight(now / 1000);
+        } else {
+          activeRavenEffects.delete(effectObject);
+        }
+      });
+      activeIndicatorObjects.forEach((hotspotObject) => {
+        const pulse = 0.5 + 0.5 * Math.sin(now / 260);
+        hotspotObject.signalPulse.scale.setScalar(0.9 + pulse * 0.28);
+        hotspotObject.signalPulseMaterial.opacity = 0.35 + pulse * 0.65;
+      });
+      if (colorRevealTarget !== null) {
+        const amount = Math.min((now - colorRevealStartedAt) / 2400, 1);
+        const eased = amount * amount * (3 - 2 * amount);
+        colorRevealProgress =
+          colorRevealStartProgress
+          + (colorRevealTarget - colorRevealStartProgress) * eased;
+        colorPanoramaMaterial.uniforms.revealProgress.value =
+          colorRevealProgress;
+        if (amount >= 1) {
+          colorRevealProgress = colorRevealTarget;
+          colorPanoramaMaterial.uniforms.revealProgress.value =
+            colorRevealTarget;
+          colorRevealTarget = null;
+          if (colorRevealProgress === 0 && !isZoomLayerActive) {
+            colorPanoramaSphere.visible = false;
+          }
+        }
+      }
+      renderer.render(scene, camera);
+      modelAnimationFrameId =
+        activeRavenEffects.size > 0
+        || movingModelEffects.size > 0
+        || activeIndicatorObjects.size > 0
+        || colorRevealTarget !== null
+          ? requestAnimationFrame(animateModelEffects)
+          : null;
+    };
+
+    const startRavenFlight = (effectObject) => {
+      activeRavenEffects.add(effectObject);
+      if (modelAnimationFrameId === null && isVisible) {
+        modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
+      }
+    };
+
+    const stopModelMovement = (effectObject) => {
+      if (effectObject) {
+        movingModelEffects.delete(effectObject);
+        effectObject.userData.setTraveling?.(false);
+      } else {
+        movingModelEffects.forEach((_, movingEffect) => {
+          movingEffect.userData.setTraveling?.(false);
+        });
+        movingModelEffects.clear();
+      }
+
+      if (
+        activeRavenEffects.size === 0
+        && movingModelEffects.size === 0
+        && activeIndicatorObjects.size === 0
+        && colorRevealTarget === null
+        && modelAnimationFrameId !== null
+      ) {
+        cancelAnimationFrame(modelAnimationFrameId);
+        modelAnimationFrameId = null;
+      }
+    };
+
+    const databaseHotspotObjects = new Map();
+    const databaseHotspotTargets = [];
+    const databaseRoutesByStartId = new Map();
+    const databaseRingGeometry = trackGeometry(
+      new THREE.TorusGeometry(0.18, 0.035, 6, 20)
+    );
+    const databaseRingMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({ color: 0xfb7185 })
+    );
+    const indicatorPulseMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        color: 0x6ee7b7,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      })
+    );
+    const indicatorSparkleShape = new THREE.Shape();
+    indicatorSparkleShape
+      .moveTo(0, 0.3)
+      .lineTo(0.07, 0.07)
+      .lineTo(0.3, 0)
+      .lineTo(0.07, -0.07)
+      .lineTo(0, -0.3)
+      .lineTo(-0.07, -0.07)
+      .lineTo(-0.3, 0)
+      .lineTo(-0.07, 0.07)
+      .closePath();
+    const indicatorSparkleGeometry = trackGeometry(
+      new THREE.ShapeGeometry(indicatorSparkleShape)
+    );
+    const indicatorSparkleMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        color: 0xa7f3d0,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const databaseCenterGeometry = trackGeometry(
+      new THREE.SphereGeometry(0.075, 10, 8)
+    );
+    const databaseCenterMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({ color: 0xfde68a })
+    );
+    const databaseHitGeometry = trackGeometry(
+      new THREE.SphereGeometry(0.55, 10, 8)
+    );
+    const databaseHitMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        colorWrite: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+      })
+    );
+
+    const syncDatabaseHotspotIndicator = (hotspotObject) => {
+      const { hotspot } = hotspotObject;
+      const isInteractive =
+        hotspot.action_type === "look"
+        || hotspot.action_type === "zoom"
+        || hotspot.action_type === "achievement"
+        || databaseRoutesByStartId.has(hotspot.id);
+      const configuredIndicator = hotspot.action_data?.indicator
+        ?? (hotspot.action_data?.showIndicator === false ? "none" : "pulse");
+      const indicator = ["pulse", "icon", "none"].includes(configuredIndicator)
+        ? configuredIndicator
+        : "pulse";
+      const hiddenDuringZoom =
+        isZoomLayerActive && activeZoomHotspotId === hotspot.id;
+      const showIndicator =
+        isInteractive && indicator !== "none" && !hiddenDuringZoom;
+
+      hotspotObject.signalGroup.visible = showIndicator;
+      hotspotObject.signalPulse.visible =
+        showIndicator && indicator === "pulse";
+      hotspotObject.sparkleIcon.visible =
+        showIndicator && indicator === "icon";
+      hotspotObject.center.visible = showEditorMarkersRef.current;
+      hotspotObject.ring.visible =
+        showEditorMarkersRef.current && !hotspotObject.effectType;
+      hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
+
+      if (showIndicator && indicator === "pulse") {
+        activeIndicatorObjects.add(hotspotObject);
+        if (modelAnimationFrameId === null && isVisible) {
+          modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
+        }
+      } else {
+        activeIndicatorObjects.delete(hotspotObject);
+        hotspotObject.signalPulse.scale.setScalar(1);
+        hotspotObject.signalPulseMaterial.opacity = 0.9;
+      }
+    };
+
+    const syncDatabaseHotspotEffect = (hotspotObject) => {
+      const effectType = HOTSPOT_MODEL_EFFECTS[
+        hotspotObject.hotspot.action_type
+      ];
+      const configuredRavenScale = Number(
+        hotspotObject.hotspot.action_data?.scale
+      );
+      const ravenScale = THREE.MathUtils.clamp(
+        Number.isFinite(configuredRavenScale) ? configuredRavenScale : 1,
+        0.1,
+        2.5
+      );
+      const configuredFlightSpeed = Number(
+        hotspotObject.hotspot.action_data?.flightSpeed
+      );
+      const ravenFlightSpeed = THREE.MathUtils.clamp(
+        Number.isFinite(configuredFlightSpeed) ? configuredFlightSpeed : 1,
+        0.25,
+        2.5
+      );
+      if (hotspotObject.effectType === effectType) {
+        hotspotObject.ring.visible = !effectType;
+        hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
+        if (hotspotObject.effect) hotspotObject.effect.visible = true;
+        syncDatabaseHotspotIndicator(hotspotObject);
+        if (effectType === "raven") {
+          hotspotObject.effect.userData.setScale?.(ravenScale);
+          hotspotObject.effect.userData.setOrbitSpeed?.(
+            DEFAULT_RAVEN_ORBIT_SPEED * ravenFlightSpeed
+          );
+          startRavenFlight(hotspotObject.effect);
+        }
+        return;
+      }
+
+      if (hotspotObject.effect) {
+        stopRavenFlight(hotspotObject.effect);
+        stopModelMovement(hotspotObject.effect);
+        hotspotObject.effect.removeFromParent();
+        hotspotObject.effect = null;
+      }
+
+      hotspotObject.effectType = effectType;
+      hotspotObject.ring.visible = !effectType;
+      hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
+      if (!effectType) {
+        syncDatabaseHotspotIndicator(hotspotObject);
+        return;
+      }
+
+      const effect = createPopObject(
+        effectType,
+        trackGeometry,
+        trackMaterial,
+        ravenScale,
+        ravenFlightSpeed
+      );
+      effect.position.z = 0.65;
+      effect.visible = true;
+      hotspotObject.marker.add(effect);
+      hotspotObject.effect = effect;
+      syncDatabaseHotspotIndicator(hotspotObject);
+      if (effectType === "raven") startRavenFlight(effect);
+    };
+
+    const setDatabaseHotspotPosition = (hotspotId, position) => {
+      const hotspotObject = databaseHotspotObjects.get(hotspotId);
+      if (!hotspotObject) return;
+
+      const direction = getPanoramaPosition(position).normalize();
+      hotspotObject.marker.position
+        .copy(direction)
+        .multiplyScalar(HOTSPOT_RADIUS);
+      hotspotObject.marker.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        direction.clone().negate()
+      );
+      hotspotObject.hotspot = {
+        ...hotspotObject.hotspot,
+        u: position.u,
+        v: position.v,
+      };
+      scheduleRender();
+    };
+
+    const syncDatabaseHotspots = (records) => {
+      const currentIds = new Set();
+      const initialViewHotspot = records.find(
+        (hotspot) => hotspot.action_type === "initial_view"
+      );
+      const initialViewId = initialViewHotspot?.id ?? null;
+
+      if (initialViewId !== currentInitialViewId) {
+        currentInitialViewId = initialViewId;
+        if (initialViewHotspot) {
+          const direction = getPanoramaPosition({
+            u: Number(initialViewHotspot.u),
+            v: Number(initialViewHotspot.v),
+          }).normalize();
+          pendingInitialView = {
+            pitch: THREE.MathUtils.clamp(
+              Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1)),
+              -VERTICAL_LIMIT,
+              VERTICAL_LIMIT
+            ),
+            yaw: Math.atan2(-direction.x, -direction.z),
+            fov: camera.fov,
+          };
+          if (isPanoramaReady && isVisible) startPendingInitialView();
+        } else {
+          pendingInitialView = null;
+        }
+      }
+
+      records.forEach((hotspot, index) => {
+        if (!hotspot.id) return;
+        currentIds.add(hotspot.id);
+        const existing = databaseHotspotObjects.get(hotspot.id);
+        if (existing) {
+          existing.hotspot = hotspot;
+          setDatabaseHotspotPosition(hotspot.id, {
+            u: Number(hotspot.u),
+            v: Number(hotspot.v),
+          });
+          syncDatabaseHotspotEffect(existing);
+          syncDatabaseHotspotIndicator(existing);
+          if (existing.displayNumber !== index + 1) {
+            existing.displayNumber = index + 1;
+            drawHotspotNumber(existing.numberCanvas, existing.displayNumber);
+            existing.numberTexture.needsUpdate = true;
+          }
+          const targetIndex = databaseHotspotTargets.indexOf(existing.hitTarget);
+          const isActionable =
+            hotspot.action_type === "look"
+            || hotspot.action_type === "zoom"
+            || hotspot.action_type === "achievement"
+            || showEditorMarkersRef.current
+            || databaseRoutesByStartId.has(hotspot.id);
+          if (isActionable && targetIndex === -1) {
+            databaseHotspotTargets.push(existing.hitTarget);
+          } else if (!isActionable && targetIndex !== -1) {
+            databaseHotspotTargets.splice(targetIndex, 1);
+          }
+          return;
+        }
+
+        const direction = getPanoramaPosition({
+          u: Number(hotspot.u),
+          v: Number(hotspot.v),
+        }).normalize();
+        const marker = new THREE.Group();
+        marker.position.copy(direction).multiplyScalar(HOTSPOT_RADIUS);
+        marker.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 0, 1),
+          direction.clone().negate()
+        );
+
+        const ring = new THREE.Mesh(databaseRingGeometry, databaseRingMaterial);
+        ring.position.z = 0.08;
+        marker.add(ring);
+
+        const center = new THREE.Mesh(
+          databaseCenterGeometry,
+          databaseCenterMaterial
+        );
+        center.position.z = 0.09;
+        marker.add(center);
+        const hitTarget = new THREE.Mesh(
+          databaseHitGeometry,
+          databaseHitMaterial
+        );
+        hitTarget.userData.databaseHotspotId = hotspot.id;
+        marker.add(hitTarget);
+
+        const numberCanvas = document.createElement("canvas");
+        numberCanvas.width = 128;
+        numberCanvas.height = 128;
+        drawHotspotNumber(numberCanvas, index + 1);
+        const numberTexture = trackTexture(
+          new THREE.CanvasTexture(numberCanvas)
+        );
+        numberTexture.colorSpace = THREE.SRGBColorSpace;
+        const numberMaterial = trackMaterial(
+          new THREE.SpriteMaterial({
+            map: numberTexture,
+            depthWrite: false,
+          })
+        );
+        const numberLabel = new THREE.Sprite(numberMaterial);
+        numberLabel.position.z = 0.2;
+        numberLabel.scale.set(0.52, 0.52, 1);
+        marker.add(numberLabel);
+
+        const signalGroup = new THREE.Group();
+        signalGroup.position.z = 0.14;
+        const signalPulse = new THREE.Mesh(
+          indicatorSparkleGeometry,
+          indicatorPulseMaterial
+        );
+        signalPulse.renderOrder = 2;
+        signalGroup.add(signalPulse);
+        const sparkleIcon = new THREE.Mesh(
+          indicatorSparkleGeometry,
+          indicatorSparkleMaterial
+        );
+        sparkleIcon.position.z = 0.01;
+        sparkleIcon.renderOrder = 2;
+        signalGroup.add(sparkleIcon);
+        marker.add(signalGroup);
+
+        scene.add(marker);
+        const hotspotObject = {
+          marker,
+          ring,
+          center,
+          hitTarget,
+          hotspot,
+          displayNumber: index + 1,
+          numberCanvas,
+          numberTexture,
+          numberMaterial,
+          numberLabel,
+          signalGroup,
+          signalPulse,
+          sparkleIcon,
+          signalPulseMaterial: indicatorPulseMaterial,
+          effect: null,
+          effectType: null,
+        };
+        syncDatabaseHotspotEffect(hotspotObject);
+        syncDatabaseHotspotIndicator(hotspotObject);
+        databaseHotspotObjects.set(hotspot.id, hotspotObject);
+        if (
+          hotspot.action_type === "look"
+          || hotspot.action_type === "zoom"
+          || hotspot.action_type === "achievement"
+          || showEditorMarkersRef.current
+          || databaseRoutesByStartId.has(hotspot.id)
+        ) {
+          databaseHotspotTargets.push(hitTarget);
+        }
+      });
+
+      databaseHotspotObjects.forEach((hotspotObject, hotspotId) => {
+        if (currentIds.has(hotspotId)) return;
+        activeIndicatorObjects.delete(hotspotObject);
+        if (hotspotObject.effect) {
+          stopRavenFlight(hotspotObject.effect);
+          stopModelMovement(hotspotObject.effect);
+          hotspotObject.effect.removeFromParent();
+        }
+        scene.remove(hotspotObject.marker);
+        hotspotObject.numberTexture.dispose();
+        hotspotObject.numberMaterial.dispose();
+        textures.delete(hotspotObject.numberTexture);
+        materials.delete(hotspotObject.numberMaterial);
+        const targetIndex = databaseHotspotTargets.indexOf(
+          hotspotObject.hitTarget
+        );
+        if (targetIndex !== -1) databaseHotspotTargets.splice(targetIndex, 1);
+        databaseHotspotObjects.delete(hotspotId);
+      });
+
+      scheduleRender();
+    };
+    syncDatabaseHotspotsActionRef.current = syncDatabaseHotspots;
+
+    const syncDatabaseRoutes = (routes) => {
+      databaseRoutesByStartId.clear();
+      routes.forEach((route) => {
+        databaseRoutesByStartId.set(route.from_hotspot_id, route);
+      });
+      syncDatabaseHotspots(databaseHotspotsRef.current);
+    };
+    syncDatabaseRoutesActionRef.current = syncDatabaseRoutes;
+    syncDatabaseRoutes(databaseRoutesRef.current);
+
+    const renderPop = (effectObject) => {
+      if (popFrameId !== null) cancelAnimationFrame(popFrameId);
+      effectObject.visible = true;
+      effectObject.scale.setScalar(0.08);
+      const startedAt = performance.now();
+      const duration = 420;
+
+      const animate = (now) => {
+        if (disposed || !isVisible) {
+          popFrameId = null;
+          return;
+        }
+
+        const progress = Math.min((now - startedAt) / duration, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        effectObject.scale.setScalar(0.08 + eased * 0.92);
+        effectObject.rotation.z = (1 - eased) * -0.18;
+        renderer.render(scene, camera);
+
+        if (progress < 1) {
+          popFrameId = requestAnimationFrame(animate);
+        } else {
+          popFrameId = null;
+          effectObject.rotation.z = 0;
+        }
+      };
+
+      popFrameId = requestAnimationFrame(animate);
+    };
+
+    const readCameraView = () => ({
+      pitch: camera.rotation.x,
+      yaw: camera.rotation.y,
+      fov: camera.fov,
+    });
+
+    const animateCameraTo = (
+      targetView,
+      duration = 480,
+      slowStart = false,
+      onComplete = NOOP
+    ) => {
+      if (cameraFrameId !== null) cancelAnimationFrame(cameraFrameId);
+
+      const startView = readCameraView();
+      let yawDelta = targetView.yaw - startView.yaw;
+      if (yawDelta > Math.PI) yawDelta -= Math.PI * 2;
+      if (yawDelta < -Math.PI) yawDelta += Math.PI * 2;
+      const startedAt = performance.now();
+
+      const animate = (now) => {
+        if (disposed) {
+          cameraFrameId = null;
+          return;
+        }
+
+        const progress = Math.min((now - startedAt) / duration, 1);
+        const eased = slowStart
+          ? progress * progress * (3 - 2 * progress)
+          : 1 - (1 - progress) ** 3;
+        camera.rotation.x =
+          startView.pitch + (targetView.pitch - startView.pitch) * eased;
+        camera.rotation.y = startView.yaw + yawDelta * eased;
+        camera.fov = startView.fov + (targetView.fov - startView.fov) * eased;
+        camera.updateProjectionMatrix();
+        renderer.render(scene, camera);
+
+        if (progress < 1) {
+          cameraFrameId = requestAnimationFrame(animate);
+        } else {
+          cameraFrameId = null;
+          onComplete();
+          scheduleRender();
+        }
+      };
+
+      cameraFrameId = requestAnimationFrame(animate);
+    };
+
+    const startPendingInitialView = () => {
+      if (!pendingInitialView || !isPanoramaReady || !isVisible) return;
+      const targetView = pendingInitialView;
+      animateCameraTo(
+        targetView,
+        INITIAL_VIEW_TRANSITION_MS,
+        true,
+        () => {
+          if (pendingInitialView === targetView) pendingInitialView = null;
+        }
+      );
+    };
+
+    const startModelLeg = (
+      effect,
+      destinationHotspotObject,
+      durationMs,
+      movement
+    ) => {
+      if (!effect || !destinationHotspotObject?.marker) return false;
+      scene.updateMatrixWorld(true);
+      effect.updateWorldMatrix(true, false);
+
+      const start = effect.getWorldPosition(new THREE.Vector3());
+      const startQuaternion = effect.getWorldQuaternion(
+        new THREE.Quaternion()
+      );
+      const end = destinationHotspotObject.marker.localToWorld(
+        new THREE.Vector3(0, 0, 0.65)
+      );
+      const endQuaternion = destinationHotspotObject.marker.getWorldQuaternion(
+        new THREE.Quaternion()
+      );
+
+      if (effect.parent !== scene) scene.attach(effect);
+
+      const control = start.clone().lerp(end, 0.5);
+      control.y += Math.max(
+        0.35,
+        Math.min(1.6, start.distanceTo(end) * 0.12)
+      );
+      const configuredDuration = Number(durationMs);
+      const duration = THREE.MathUtils.clamp(
+        Number.isFinite(configuredDuration) ? configuredDuration : 850,
+        300,
+        2500
+      );
+
+      effect.visible = true;
+      effect.userData.setTraveling?.(true);
+      Object.assign(movement, {
+        start,
+        control,
+        end,
+        startQuaternion,
+        endQuaternion,
+        startedAt: performance.now(),
+        pausedAt: isVisible ? null : performance.now(),
+        duration,
+        destinationId: destinationHotspotObject.hotspot.id,
+      });
+      movingModelEffects.set(effect, movement);
+
+      if (modelAnimationFrameId === null && isVisible) {
+        modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
+      }
+      return true;
+    };
+
+    const advanceRavenRoute = (effect, movement) => {
+      const { originId, destinationId, visitedPointIds } = movement;
+      if (destinationId === originId) {
+        movingModelEffects.delete(effect);
+        effect.userData.setTraveling?.(false);
+        return;
+      }
+
+      const origin = databaseHotspotObjects.get(originId);
+      const nextRoute = databaseRoutesByStartId.get(destinationId);
+      const nextPointId = nextRoute?.to_hotspot_id;
+
+      if (nextPointId === originId && origin) {
+        startModelLeg(
+          effect,
+          origin,
+          Number(nextRoute.duration_ms) || movement.returnDuration,
+          movement
+        );
+        return;
+      }
+
+      const nextPoint = nextPointId
+        ? databaseHotspotObjects.get(nextPointId)
+        : null;
+      if (nextPoint && !visitedPointIds.has(nextPointId)) {
+        visitedPointIds.add(nextPointId);
+        movement.returnDuration =
+          Number(nextRoute.duration_ms) || movement.returnDuration;
+        startModelLeg(
+          effect,
+          nextPoint,
+          Number(nextRoute.duration_ms),
+          movement
+        );
+        return;
+      }
+
+      if (origin) {
+        startModelLeg(effect, origin, movement.returnDuration, movement);
+        return;
+      }
+
+      movingModelEffects.delete(effect);
+      effect.userData.setTraveling?.(false);
+    };
+
+    const moveModelToDestination = (
+      sourceHotspotObject,
+      destinationHotspotObject,
+      durationMs
+    ) => {
+      const effect = sourceHotspotObject?.effect;
+      if (!effect || !destinationHotspotObject?.marker) return false;
+
+      stopModelMovement(effect);
+      const configuredDuration = Number(durationMs);
+      const initialDuration = THREE.MathUtils.clamp(
+        Number.isFinite(configuredDuration) ? configuredDuration : 850,
+        300,
+        2500
+      );
+      const isRaven = sourceHotspotObject.effectType === "raven";
+      const movement = {
+        ravenRoute: isRaven,
+        originId: sourceHotspotObject.hotspot.id,
+        destinationId: null,
+        visitedPointIds: new Set([
+          sourceHotspotObject.hotspot.id,
+          destinationHotspotObject.hotspot.id,
+        ]),
+        returnDuration: initialDuration,
+      };
+
+      return startModelLeg(
+        effect,
+        destinationHotspotObject,
+        initialDuration,
+        movement
+      );
+    };
+
+    const restoreZoom = () => {
+      if (!savedCameraView) return;
+      const originalView = savedCameraView;
+      savedCameraView = null;
+      activeZoomHotspotId = null;
+      setIsZoomed(false);
+      setZoomLevel(2);
+      setZoomPanoramaLayer(false);
+      animateCameraTo(originalView);
+    };
+    restoreZoomActionRef.current = restoreZoom;
+
+    const directViewToHotspot = (hotspot) => {
+      const direction = getPanoramaPosition({
+        u: Number(hotspot.u),
+        v: Number(hotspot.v),
+      }).normalize();
+      const targetFov = savedCameraView?.fov ?? camera.fov;
+      savedCameraView = null;
+      activeZoomHotspotId = null;
+      setIsZoomed(false);
+      setZoomLevel(2);
+      setZoomPanoramaLayer(false);
+      const duration = Number(hotspot.action_data?.durationMs);
+
+      animateCameraTo(
+        {
+          pitch: Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1)),
+          yaw: Math.atan2(-direction.x, -direction.z),
+          fov: targetFov,
+        },
+        THREE.MathUtils.clamp(
+          Number.isFinite(duration) ? duration : 650,
+          160,
+          2500
+        )
+      );
+    };
+
+    const focusHotspotAtMagnification = (
+      hotspot,
+      magnification,
+      durationOverride
+    ) => {
+      const direction = getPanoramaPosition({
+        u: Number(hotspot.u),
+        v: Number(hotspot.v),
+      }).normalize();
+      if (!savedCameraView) savedCameraView = readCameraView();
+
+      activeZoomHotspotId = hotspot.id;
+      setIsZoomed(true);
+      setZoomLevel(magnification);
+      setZoomPanoramaLayer(true);
+      const duration = Number(
+        durationOverride ?? hotspot.action_data?.durationMs
+      );
+      animateCameraTo(
+        {
+          pitch: Math.asin(THREE.MathUtils.clamp(direction.y, -1, 1)),
+          yaw: Math.atan2(-direction.x, -direction.z),
+          fov: THREE.MathUtils.clamp(
+            getMagnifiedFov(savedCameraView.fov, magnification),
+            MIN_ZOOM_FOV,
+            savedCameraView.fov
+          ),
+        },
+        THREE.MathUtils.clamp(
+          Number.isFinite(duration) ? duration : 480,
+          160,
+          2500
+        )
+      );
+    };
+
+    const zoomAtCurrentView = (magnification = 2) => {
+      if (!ZOOM_LEVELS.includes(magnification)) return;
+      const currentView = readCameraView();
+      if (!savedCameraView) savedCameraView = currentView;
+
+      activeZoomHotspotId = null;
+      setIsZoomed(true);
+      setZoomLevel(magnification);
+      setZoomPanoramaLayer(true);
+      animateCameraTo(
+        {
+          ...currentView,
+          fov: THREE.MathUtils.clamp(
+            getMagnifiedFov(savedCameraView.fov, magnification),
+            MIN_ZOOM_FOV,
+            savedCameraView.fov
+          ),
+        }
+      );
+    };
+    zoomAtCurrentViewActionRef.current = zoomAtCurrentView;
+
+    const zoomToHotspot = (hotspot) => {
+      if (activeZoomHotspotId === hotspot.id) {
+        restoreZoom();
+        return;
+      }
+
+      const configuredMagnification = Number(
+        hotspot.action_data?.magnification
+      );
+      const magnification = ZOOM_LEVELS.includes(configuredMagnification)
+        ? configuredMagnification
+        : 2;
+      focusHotspotAtMagnification(hotspot, magnification);
+    };
+
+    zoomLevelActionRef.current = (magnification) => {
+      if (!ZOOM_LEVELS.includes(magnification)) return;
+      const hotspot =
+        databaseHotspotObjects.get(activeZoomHotspotId)?.hotspot
+        ?? hotspots.find((item) => item.id === activeZoomHotspotId);
+      if (hotspot) {
+        focusHotspotAtMagnification(hotspot, magnification);
+      } else {
+        zoomAtCurrentView(magnification);
+      }
+    };
+
+    const activateDatabaseHotspot = (hotspot) => {
+      if (hotspot.action_type === "achievement") {
+        achievementRequestActionRef.current(hotspot);
+        return;
+      }
+
+      const route = databaseRoutesByStartId.get(hotspot.id);
+      const sourceHotspotObject = databaseHotspotObjects.get(hotspot.id);
+      const destinationHotspotObject = route
+        ? databaseHotspotObjects.get(route.to_hotspot_id)
+        : null;
+      if (route && destinationHotspotObject) {
+        if (sourceHotspotObject?.effect) {
+          moveModelToDestination(
+            sourceHotspotObject,
+            destinationHotspotObject,
+            Number(route.duration_ms),
+            sourceHotspotObject.effectType === "raven"
+          );
+        } else {
+          focusHotspotAtMagnification(
+            destinationHotspotObject.hotspot,
+            2,
+            Number(route.duration_ms)
+          );
+        }
+        return;
+      }
+      if (route) return;
+
+      if (hotspot.action_type === "look") {
+        directViewToHotspot(hotspot);
+        return;
+      }
+      if (hotspot.action_type === "zoom") zoomToHotspot(hotspot);
+    };
+
+    const activateHotspot = (hotspotId) => {
+      if (currentHotspotId === hotspotId) {
+        const current = hotspotObjects.get(currentHotspotId);
+        if (current) current.effect.visible = false;
+        currentHotspotId = null;
+        setActiveHotspotId(null);
+        if (popFrameId !== null) {
+          cancelAnimationFrame(popFrameId);
+          popFrameId = null;
+        }
+        scheduleRender();
+        return;
+      }
+
+      const previous = hotspotObjects.get(currentHotspotId);
+      if (previous) previous.effect.visible = false;
+      currentHotspotId = hotspotId;
+      const selected = hotspotObjects.get(hotspotId);
+      if (!selected) return;
+
+      setActiveHotspotId(hotspotId);
+      renderPop(selected.effect);
+    };
+    hotspotActionRef.current = activateHotspot;
+
+    hotspots.forEach((hotspot) => {
+      const direction = getPanoramaPosition(hotspot.position).normalize();
+      const marker = new THREE.Group();
+      marker.position.copy(direction).multiplyScalar(HOTSPOT_RADIUS);
+      marker.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        direction.clone().negate()
+      );
+
+      const ringMaterial = trackMaterial(
+        new THREE.MeshBasicMaterial({ color: 0x6ee7b7 })
+      );
+      const ring = new THREE.Mesh(
+        trackGeometry(new THREE.TorusGeometry(0.19, 0.035, 6, 20)),
+        ringMaterial
+      );
+      ring.position.z = 0.08;
+      ring.visible = showEditorMarkersRef.current;
+      marker.add(ring);
+
+      const center = new THREE.Mesh(
+        trackGeometry(new THREE.SphereGeometry(0.075, 10, 8)),
+        trackMaterial(new THREE.MeshBasicMaterial({ color: 0xfde68a }))
+      );
+      center.position.z = 0.09;
+      center.visible = showEditorMarkersRef.current;
+      marker.add(center);
+
+      const hitTarget = new THREE.Mesh(
+        trackGeometry(new THREE.SphereGeometry(0.55, 10, 8)),
+        trackMaterial(
+          new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            colorWrite: false,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0,
+          })
+        )
+      );
+      hitTarget.userData.hotspotId = hotspot.id;
+      marker.add(hitTarget);
+
+      const effect = createPopObject(hotspot.effect, trackGeometry, trackMaterial);
+      effect.position.z = 0.65;
+      effect.visible = false;
+      marker.add(effect);
+      scene.add(marker);
+
+      hotspotTargets.push(hitTarget);
+      hotspotObjects.set(hotspot.id, {
+        marker,
+        ring,
+        center,
+        ringMaterial,
+        effect,
+      });
+    });
+    syncEditorMarkersActionRef.current = () => {
+      hotspotObjects.forEach(({ ring, center }) => {
+        ring.visible = showEditorMarkersRef.current;
+        center.visible = showEditorMarkersRef.current;
+      });
+      scheduleRender();
+    };
+
+    const resize = () => {
+      const width = mount.clientWidth;
+      const height = mount.clientHeight;
+      if (!width || !height) return;
+
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height, false);
+      if (colorPanoramaMaterial) {
+        const pixelRatio = renderer.domElement.width / width;
+        const rootFontSize =
+          Number.parseFloat(
+            getComputedStyle(document.documentElement).fontSize
+          ) || 16;
+        const lensDiameter = Math.min(
+          window.innerWidth * 0.76,
+          window.innerHeight * 0.76,
+          rootFontSize * 34
+        );
+        colorPanoramaMaterial.uniforms.viewportSize.value.set(
+          renderer.domElement.width,
+          renderer.domElement.height
+        );
+        colorPanoramaMaterial.uniforms.lensRadius.value =
+          (lensDiameter / 2) * pixelRatio;
+        colorPanoramaMaterial.uniforms.featherSize.value = 2 * pixelRatio;
+      }
+      scheduleRender();
+    };
+
+    const setRayFromPointer = (event) => {
+      const bounds = renderer.domElement.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return false;
+
+      pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
+      pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
+      camera.updateMatrixWorld();
+      raycaster.setFromCamera(pointer, camera);
+      return true;
+    };
+
+    const getHotspotAtPointer = (event) => {
+      if (hotspotTargets.length === 0 || !setRayFromPointer(event)) return null;
+      const intersection = raycaster.intersectObjects(hotspotTargets, false)[0];
+      return intersection?.object.userData.hotspotId ?? null;
+    };
+
+    const getDatabaseHotspotAtPointer = (event) => {
+      if (
+        databaseHotspotTargets.length === 0
+        || !setRayFromPointer(event)
+      ) {
+        return null;
+      }
+      const intersection = raycaster.intersectObjects(
+        databaseHotspotTargets,
+        false
+      )[0];
+      const hotspotId = intersection?.object.userData.databaseHotspotId;
+      return hotspotId
+        ? databaseHotspotObjects.get(hotspotId)?.hotspot ?? null
+        : null;
+    };
+
+    const getPanoramaPointAtPointer = (event) => {
+      if (!isPanoramaReady || !setRayFromPointer(event)) return null;
+      const intersection = raycaster.intersectObject(panoramaSphere, false)[0];
+      if (!intersection?.uv) return null;
+
+      return {
+        u: THREE.MathUtils.clamp(intersection.uv.x, 0, 1),
+        v: THREE.MathUtils.clamp(1 - intersection.uv.y, 0, 1),
+      };
+    };
+
+    const onPointerDown = (event) => {
+      if (event.isPrimary === false) return;
+      if (cameraFrameId !== null) {
+        cancelAnimationFrame(cameraFrameId);
+        cameraFrameId = null;
+      }
+      draggedDatabaseHotspot = showEditorMarkersRef.current
+        ? getDatabaseHotspotAtPointer(event)
+        : null;
+      dragOriginalPosition = draggedDatabaseHotspot
+        ? {
+          u: Number(draggedDatabaseHotspot.u),
+          v: Number(draggedDatabaseHotspot.v),
+        }
+        : null;
+      dragLatestPosition = null;
+      isDragging = true;
+      hasDragged = false;
+      pointerStartX = event.clientX;
+      pointerStartY = event.clientY;
+      rotationStartX = camera.rotation.x;
+      rotationStartY = camera.rotation.y;
+      renderer.domElement.setPointerCapture(event.pointerId);
+      renderer.domElement.style.cursor = "grabbing";
+    };
+
+    const onPointerMove = (event) => {
+      if (!isDragging) {
+        const databaseHotspot = getDatabaseHotspotAtPointer(event);
+        const hotspot = databaseHotspot || getHotspotAtPointer(event);
+        renderer.domElement.style.cursor = databaseHotspot
+          && showEditorMarkersRef.current
+          ? "grab"
+          : pointEditorRef.current
+            ? "crosshair"
+            : hotspot
+              ? "pointer"
+              : "grab";
+        return;
+      }
+
+      const deltaX = event.clientX - pointerStartX;
+      const deltaY = event.clientY - pointerStartY;
+      if (!hasDragged && Math.hypot(deltaX, deltaY) > TAP_DRAG_THRESHOLD) {
+        hasDragged = true;
+      }
+      if (!hasDragged) return;
+
+      if (draggedDatabaseHotspot) {
+        const position = getPanoramaPointAtPointer(event);
+        if (position) {
+          dragLatestPosition = position;
+          setDatabaseHotspotPosition(draggedDatabaseHotspot.id, position);
+        }
+        return;
+      }
+
+      camera.rotation.y = rotationStartY + deltaX * DRAG_SENSITIVITY;
+      camera.rotation.x = THREE.MathUtils.clamp(
+        rotationStartX + deltaY * DRAG_SENSITIVITY,
+        -VERTICAL_LIMIT,
+        VERTICAL_LIMIT
+      );
+      scheduleRender();
+    };
+
+    const endPointer = (event, allowTap) => {
+      if (
+        isDragging
+        && !hasDragged
+        && Math.hypot(
+          event.clientX - pointerStartX,
+          event.clientY - pointerStartY
+        ) > TAP_DRAG_THRESHOLD
+      ) {
+        hasDragged = true;
+      }
+
+      if (draggedDatabaseHotspot) {
+        if (allowTap && hasDragged) {
+          const finalPosition = getPanoramaPointAtPointer(event) ?? dragLatestPosition;
+          if (finalPosition) {
+            const hotspotId = draggedDatabaseHotspot.id;
+            const originalPosition = dragOriginalPosition;
+            setDatabaseHotspotPosition(draggedDatabaseHotspot.id, finalPosition);
+            Promise.resolve(
+              movePointActionRef.current(hotspotId, finalPosition)
+            ).then((saved) => {
+              if (saved === false && originalPosition) {
+                setDatabaseHotspotPosition(hotspotId, originalPosition);
+              }
+            }).catch(() => {
+              if (originalPosition) {
+                setDatabaseHotspotPosition(hotspotId, originalPosition);
+              }
+            });
+          }
+        } else if (dragOriginalPosition) {
+          setDatabaseHotspotPosition(
+            draggedDatabaseHotspot.id,
+            dragOriginalPosition
+          );
+          if (allowTap && !pointEditorRef.current) {
+            activateDatabaseHotspot(draggedDatabaseHotspot);
+          }
+        }
+      } else if (allowTap && isDragging && !hasDragged) {
+        if (pointEditorRef.current) {
+          const point = getPanoramaPointAtPointer(event);
+          if (point) capturePointActionRef.current(point);
+        } else {
+          const databaseHotspot = getDatabaseHotspotAtPointer(event);
+          if (databaseHotspot) {
+            activateDatabaseHotspot(databaseHotspot);
+          } else {
+            const hotspotId = getHotspotAtPointer(event);
+            if (hotspotId) activateHotspot(hotspotId);
+          }
+        }
+      }
+
+      isDragging = false;
+      draggedDatabaseHotspot = null;
+      dragOriginalPosition = null;
+      dragLatestPosition = null;
+      renderer.domElement.style.cursor = pointEditorRef.current
+        ? "crosshair"
+        : "grab";
+      if (renderer.domElement.hasPointerCapture(event.pointerId)) {
+        renderer.domElement.releasePointerCapture(event.pointerId);
+      }
+    };
+
+    const onPointerUp = (event) => endPointer(event, true);
+    const onPointerCancel = (event) => endPointer(event, false);
+
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerCancel);
+
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(mount);
+    resize();
+
+    const visibilityObserver = new IntersectionObserver(([entry]) => {
+      isVisible = entry.isIntersecting;
+      if (isVisible) {
+        startPendingInitialView();
+        scheduleRender();
+        if (colorRevealTarget !== null) {
+          colorRevealStartProgress = colorRevealProgress;
+          colorRevealStartedAt = performance.now();
+        }
+        const resumedAt = performance.now();
+        movingModelEffects.forEach((movement) => {
+          if (movement.pausedAt !== null) {
+            movement.startedAt += resumedAt - movement.pausedAt;
+            movement.pausedAt = null;
+          }
+        });
+        if (
+          (
+            activeRavenEffects.size > 0
+            || movingModelEffects.size > 0
+            || activeIndicatorObjects.size > 0
+            || colorRevealTarget !== null
+          )
+          && modelAnimationFrameId === null
+        ) {
+          modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
+        }
+      } else {
+        if (frameId !== null) cancelAnimationFrame(frameId);
+        if (popFrameId !== null) cancelAnimationFrame(popFrameId);
+        if (modelAnimationFrameId !== null) {
+          cancelAnimationFrame(modelAnimationFrameId);
+        }
+        if (cameraFrameId !== null) cancelAnimationFrame(cameraFrameId);
+        frameId = null;
+        popFrameId = null;
+        modelAnimationFrameId = null;
+        cameraFrameId = null;
+        const pausedAt = performance.now();
+        movingModelEffects.forEach((movement) => {
+          if (movement.pausedAt === null) movement.pausedAt = pausedAt;
+        });
+        if (currentHotspotId) {
+          const currentEffect = hotspotObjects.get(currentHotspotId)?.effect;
+          if (currentEffect) {
+            currentEffect.scale.setScalar(1);
+            currentEffect.rotation.z = 0;
+          }
+        }
+      }
+    });
+    visibilityObserver.observe(mount);
+
+    const manager = new THREE.LoadingManager();
+    manager.onLoad = () => {
+      if (!disposed) setLoadState("ready");
+    };
+    manager.onError = () => {
+      if (!disposed) setLoadState("panorama-error");
+    };
+
+    const texture = new THREE.TextureLoader(manager).load(
+      panorama,
+      (loadedTexture) => {
+        if (disposed) {
+          loadedTexture.dispose();
+          return;
+        }
+        loadedTexture.colorSpace = THREE.SRGBColorSpace;
+        sphereMaterial.map = loadedTexture;
+        sphereMaterial.needsUpdate = true;
+        isPanoramaReady = true;
+        startPendingInitialView();
+        scheduleRender();
+      },
+      undefined,
+      () => {
+        if (!disposed) setLoadState("panorama-error");
+      }
+    );
+    let colorTexture = null;
+    const colorLoadController = new AbortController();
+    if (colorPanorama && colorPanoramaMaterial) {
+      void fetch(colorPanorama, {
+        method: "HEAD",
+        signal: colorLoadController.signal,
+      })
+        .then((response) => {
+          const contentType = response.headers.get("content-type") ?? "";
+          if (!response.ok || !contentType.startsWith("image/") || disposed) {
+            return;
+          }
+          colorTexture = new THREE.TextureLoader().load(
+            colorPanorama,
+            (loadedTexture) => {
+              if (disposed) {
+                loadedTexture.dispose();
+                return;
+              }
+              loadedTexture.colorSpace = THREE.SRGBColorSpace;
+              colorPanoramaMaterial.uniforms.colorMap.value = loadedTexture;
+              hasColorPanoramaTexture = true;
+              setHasColorPanorama(true);
+              colorPanoramaSphere.visible =
+                isZoomLayerActive
+                || colorRevealProgress > 0
+                || colorRevealTarget === 1;
+              scheduleRender();
+            }
+          );
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      disposed = true;
+      colorLoadController.abort();
+      hotspotActionRef.current = () => {};
+      achievementRequestActionRef.current = NOOP;
+      movePointActionRef.current = NOOP;
+      restoreZoomActionRef.current = NOOP;
+      zoomLevelActionRef.current = NOOP;
+      zoomAtCurrentViewActionRef.current = NOOP;
+      revealColorActionRef.current = NOOP;
+        syncDatabaseHotspotsActionRef.current = NOOP;
+        syncDatabaseRoutesActionRef.current = NOOP;
+        syncEditorMarkersActionRef.current = NOOP;
+      if (frameId !== null) cancelAnimationFrame(frameId);
+      if (popFrameId !== null) cancelAnimationFrame(popFrameId);
+      if (modelAnimationFrameId !== null) {
+        cancelAnimationFrame(modelAnimationFrameId);
+      }
+      if (cameraFrameId !== null) cancelAnimationFrame(cameraFrameId);
+      movingModelEffects.forEach((_, effectObject) => {
+        effectObject.userData.setTraveling?.(false);
+      });
+      movingModelEffects.clear();
+      resizeObserver.disconnect();
+      visibilityObserver.disconnect();
+
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerCancel);
+
+      texture.dispose();
+      colorTexture?.dispose();
+      geometries.forEach((geometry) => geometry.dispose());
+      materials.forEach((material) => material.dispose());
+      textures.forEach((texture) => texture.dispose());
+      renderer.dispose();
+      renderer.domElement.remove();
+      if (rendererElementRef.current === renderer.domElement) {
+        rendererElementRef.current = null;
+      }
+    };
+  }, [colorPanorama, hotspots, panorama, title]);
+
+  useEffect(() => {
+    syncDatabaseHotspotsActionRef.current(databaseHotspots);
+  }, [databaseHotspots]);
+
+  useEffect(() => {
+    syncDatabaseRoutesActionRef.current(databaseRoutes);
+  }, [databaseRoutes]);
+
+  useEffect(() => {
+    if (rendererElementRef.current) {
+      rendererElementRef.current.style.cursor = pointEditor
+        ? "crosshair"
+        : "grab";
+    }
+    syncDatabaseHotspotsActionRef.current(databaseHotspotsRef.current);
+    syncEditorMarkersActionRef.current();
+  }, [pointEditor, showEditorMarkers]);
+
+  const closeHotspot = () => hotspotActionRef.current(activeHotspotId);
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      <section
+        ref={viewportRef}
+        className={`relative aspect-[3/4] max-h-[60svh] min-h-[18rem] flex-1 overflow-hidden rounded-2xl border border-white/15 bg-slate-950 shadow-2xl sm:aspect-auto sm:max-h-none sm:min-h-[74svh] lg:min-h-[78svh] ${
+          isFullscreen ? "h-[100svh] min-h-0 max-h-none w-screen max-w-none rounded-none border-0" : ""
+        }`}
+        aria-label={`Visor panorámico: ${title}`}
+      >
+        <div ref={mountRef} className="absolute inset-0" />
+
+        {loadState === "ready" && (
+          <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (isZoomed) {
+                  restoreZoomActionRef.current();
+                } else {
+                  zoomAtCurrentViewActionRef.current(2);
+                }
+              }}
+              aria-label={
+                isZoomed
+                  ? "Cerrar catalejo y restaurar vista"
+                  : "Abrir catalejo hacia donde apunta la vista"
+              }
+              title={isZoomed ? "Cerrar catalejo" : "Abrir catalejo"}
+              className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
+                isZoomed
+                  ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
+                  : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
+              }`}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className="h-5 w-5 sm:h-6 sm:w-6"
+              >
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 5 5" />
+                {isZoomed
+                  ? <path d="M7.5 10.8h6.6" />
+                  : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
+              </svg>
+            </button>
+            {hasColorPanorama && (
+              <button
+                type="button"
+                onClick={() => revealColorActionRef.current()}
+                aria-pressed={isColorRevealed}
+                aria-label={
+                  isColorRevealed
+                    ? "Volver el ambiente a blanco y negro"
+                    : "Revelar el ambiente a color"
+                }
+                title={
+                  isColorRevealed
+                    ? "Volver a blanco y negro"
+                    : "Revelar colores"
+                }
+                className={`flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:h-11 sm:w-11 ${
+                  isColorRevealed
+                    ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
+                    : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
+                }`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-5 w-5 sm:h-6 sm:w-6"
+                >
+                  <path d="M12 3a9 9 0 1 0 0 18h1.1a2 2 0 0 0 1.7-3.1 1.6 1.6 0 0 1 1.3-2.5H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z" />
+                  <circle cx="7.5" cy="10" r="1" fill="currentColor" />
+                  <circle cx="10.5" cy="7" r="1" fill="currentColor" />
+                  <circle cx="15" cy="7.5" r="1" fill="currentColor" />
+                  <circle cx="17" cy="11" r="1" fill="currentColor" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+
+      {loadState === "loading" && (
+        <div
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-950/55 text-sm font-medium text-white"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="rounded-full border border-white/15 bg-black/35 px-4 py-2 backdrop-blur">
+            Cargando panorama…
+          </span>
+        </div>
+      )}
+
+      {(loadState === "panorama-error" || loadState === "webgl-error") && (
+        <div
+          className="absolute inset-0 flex items-center justify-center bg-slate-950 px-6 text-center text-sm text-white/80"
+          role="alert"
+        >
+          <div>
+            <p>
+              {loadState === "webgl-error"
+                ? "Este navegador no pudo iniciar WebGL."
+                : "Panorama pendiente. Colocá el archivo en:"}
+            </p>
+            {loadState === "panorama-error" && (
+              <code className="mt-2 block break-all text-xs text-emerald-200/80">
+                public{panorama}
+              </code>
+            )}
+          </div>
+        </div>
+      )}
+
+      {loadState === "ready" && hotspots.length > 0 && !pointEditor && (
+        <>
+          <nav
+            aria-label="Puntos interactivos"
+            className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-12rem)] flex-wrap gap-1.5"
+          >
+            {hotspots.map((hotspot, index) => (
+              <button
+                key={hotspot.id}
+                type="button"
+                onClick={() => hotspotActionRef.current(hotspot.id)}
+                aria-pressed={hotspot.id === activeHotspotId}
+                className={`rounded-full border px-2.5 py-1.5 text-xs font-semibold shadow backdrop-blur transition ${
+                  hotspot.id === activeHotspotId
+                    ? "border-amber-200/60 bg-amber-300/25 text-amber-50"
+                    : "border-emerald-100/30 bg-slate-950/65 text-white hover:bg-slate-900/90"
+                }`}
+              >
+                <span className="mr-1 text-emerald-200">{index + 1}</span>
+                {getHotspotLabel(hotspot, language)}
+              </button>
+            ))}
+          </nav>
+
+          {!activeHotspot && (
+            <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-center text-xs text-white/90 backdrop-blur">
+              Tocá un punto para descubrir un detalle
+            </p>
+          )}
+        </>
+      )}
+
+      {activeHotspot && loadState === "ready" && (
+        <aside
+          className="absolute bottom-3 left-3 right-3 z-10 rounded-2xl border border-white/15 bg-slate-950/85 p-4 text-white shadow-2xl backdrop-blur-md sm:bottom-5 sm:left-5 sm:max-w-md"
+          aria-live="polite"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-emerald-200/80">
+                Descubrimiento 3D
+              </p>
+              <h3 className="mt-1 text-base font-bold">
+                {getHotspotLabel(activeHotspot, language)}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={closeHotspot}
+              aria-label="Cerrar detalle"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-lg text-white/70 transition hover:bg-white/10 hover:text-white"
+            >
+              ×
+            </button>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-white/75">
+            {activeHotspot.fact[language]}
+          </p>
+        </aside>
+      )}
+
+        {isZoomed && loadState === "ready" && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10"
+            style={{
+              background:
+                "radial-gradient(circle at center, transparent 0 34%, rgba(2, 6, 23, 0.72) 34.5% 100%)",
+            }}
+          >
+            <div
+              className="absolute left-1/2 top-1/2 aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/65"
+              style={{
+                width: "min(76vw, 76svh, 34rem)",
+                boxShadow:
+                  "0 0 0 2px rgba(148, 163, 184, 0.2), 0 0 24px rgba(186, 230, 253, 0.18), inset 0 0 18px rgba(186, 230, 253, 0.08)",
+              }}
+            >
+              <span
+                className="absolute left-[57%] top-[8%] h-[5%] w-[27%] rotate-[-38deg] rounded-full opacity-75 blur-[1px]"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, rgba(255,255,255,.72), rgba(186,230,253,.38), transparent)",
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+      <button
+        type="button"
+        onClick={toggleFullscreen}
+        aria-label={isFullscreen ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+        title={isFullscreen ? "Salir de pantalla completa" : "Ver en pantalla completa"}
+        className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-black/55 p-2 text-white shadow-lg backdrop-blur transition hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="h-5 w-5"
+        >
+          {isFullscreen ? (
+            <path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5" />
+          ) : (
+            <path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4M3 15v4a2 2 0 0 0 2 2h4m6 0h4a2 2 0 0 0 2-2v-4" />
+          )}
+        </svg>
+      </button>
+
+      {fullscreenError && (
+        <p
+          className="absolute right-3 top-16 z-20 max-w-64 rounded-lg border border-red-200/20 bg-black/75 px-3 py-2 text-xs text-white"
+          role="status"
+        >
+          {fullscreenError}
+        </p>
+      )}
+
+      <TreeAchievementPrompt
+        achievement={achievementPrompt?.achievement}
+        status={achievementPrompt?.status}
+        error={achievementPrompt?.error}
+        onAccept={onAcceptAchievement}
+        onReject={onCloseAchievement}
+        onClose={onCloseAchievement}
+      />
+      </section>
+      {isZoomed && loadState === "ready" && (
+        <div className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-white/10 bg-slate-950/65 p-1.5 text-white sm:gap-2 sm:rounded-xl sm:p-2">
+          <div className="flex flex-wrap items-center gap-0.5 sm:gap-1">
+            <span className="px-0.5 text-[9px] font-semibold uppercase tracking-wide text-white/60 sm:px-1 sm:text-[10px]">
+              Zoom
+            </span>
+            {ZOOM_LEVELS.map((level) => (
+              <button
+                key={level}
+                type="button"
+                aria-pressed={zoomLevel === level}
+                onClick={() => zoomLevelActionRef.current(level)}
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:px-2.5 sm:py-1.5 sm:text-xs ${
+                  zoomLevel === level
+                    ? "bg-emerald-200/25 text-emerald-100"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                x{level}
+              </button>
+            ))}
+          </div>
+          {isZoomed && (
+            <button
+              type="button"
+              onClick={() => restoreZoomActionRef.current()}
+              className="whitespace-nowrap rounded-lg border border-white/20 bg-black/45 px-2 py-1 text-xs font-semibold text-white/85 shadow transition hover:bg-black/70 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:rounded-xl sm:px-3 sm:py-2 sm:text-sm"
+            >
+              <span className="sm:hidden">Restaurar</span>
+              <span className="hidden sm:inline">Restaurar vista</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

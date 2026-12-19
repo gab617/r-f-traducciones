@@ -744,7 +744,7 @@ export function Home() {
           </div>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            <StatPill icon="🎮" label="4 juegos" />
+            <StatPill icon="🎮" label={`${GAMES.length} juegos`} />
             <StatPill icon="🏆" label="Ranking en vivo" />
             <StatPill icon="🔥" label="Rachas y puntos" />
           </div>
