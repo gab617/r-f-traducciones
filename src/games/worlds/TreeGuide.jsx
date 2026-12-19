@@ -96,6 +96,7 @@ export function TreeGuide() {
   const [isCreatingAchievement, setIsCreatingAchievement] = useState(false);
   const [canEditPoints, setCanEditPoints] = useState(false);
   const [captureEnabled, setCaptureEnabled] = useState(false);
+  const [spectatorMode, setSpectatorMode] = useState(false);
   const [pointsPanelCollapsed, setPointsPanelCollapsed] = useState(false);
   const [newPointTask, setNewPointTask] = useState("zoom");
   const [treeAchievementCatalog, setTreeAchievementCatalog] = useState([]);
@@ -160,7 +161,10 @@ export function TreeGuide() {
   useEffect(() => {
     return watchTreeHotspotEditorAccess((canEdit) => {
       setCanEditPoints(canEdit);
-      if (!canEdit) setCaptureEnabled(false);
+      if (!canEdit) {
+        setCaptureEnabled(false);
+        setSpectatorMode(false);
+      }
     });
   }, []);
 
@@ -857,29 +861,54 @@ export function TreeGuide() {
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold text-emerald-100">
-                  {captureEnabled ? "Marcando puntos" : "Editor de puntos"} ·{" "}
-                  {editorPoints.length}
+                  {spectatorMode
+                    ? "Modo espectador · marcadores ocultos"
+                    : `${captureEnabled ? "Marcando puntos" : "Editor de puntos"} · ${editorPoints.length}`}
                 </span>
-                <button
-                  type="button"
-                  aria-expanded={!pointsPanelCollapsed}
-                  aria-controls="tree-hotspot-editor-content"
-                  aria-label={
-                    pointsPanelCollapsed
-                      ? "Mostrar herramientas y puntos marcados"
-                      : "Minimizar herramientas y puntos marcados"
-                  }
-                  onClick={() =>
-                    setPointsPanelCollapsed((collapsed) => !collapsed)
-                  }
-                  className="rounded-md border border-white/15 px-2 py-1 text-[9px] font-semibold text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
-                >
-                  {pointsPanelCollapsed ? "Mostrar" : "Minimizar"}
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={spectatorMode}
+                    aria-label={
+                      spectatorMode
+                        ? "Salir del modo espectador"
+                        : "Activar modo espectador y ocultar los puntos"
+                    }
+                    onClick={() => {
+                      if (!spectatorMode) setCaptureEnabled(false);
+                      setSpectatorMode((current) => !current);
+                    }}
+                    className={`rounded-md border px-2 py-1 text-[9px] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 ${
+                      spectatorMode
+                        ? "border-emerald-200/30 bg-emerald-200/10 text-emerald-100"
+                        : "border-white/15 text-white/70 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    {spectatorMode ? "Volver al editor" : "Modo espectador"}
+                  </button>
+                  {!spectatorMode && (
+                    <button
+                      type="button"
+                      aria-expanded={!pointsPanelCollapsed}
+                      aria-controls="tree-hotspot-editor-content"
+                      aria-label={
+                        pointsPanelCollapsed
+                          ? "Mostrar herramientas y puntos marcados"
+                          : "Minimizar herramientas y puntos marcados"
+                      }
+                      onClick={() =>
+                        setPointsPanelCollapsed((collapsed) => !collapsed)
+                      }
+                      className="rounded-md border border-white/15 px-2 py-1 text-[9px] font-semibold text-white/70 transition hover:bg-white/10 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
+                    >
+                      {pointsPanelCollapsed ? "Mostrar" : "Minimizar"}
+                    </button>
+                  )}
+                </div>
               </div>
               <div
                 id="tree-hotspot-editor-content"
-                hidden={pointsPanelCollapsed}
+                hidden={pointsPanelCollapsed || spectatorMode}
                 className="space-y-1"
               >
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -1368,8 +1397,8 @@ export function TreeGuide() {
               title={activeTree.name}
               hotspots={activeTree.hotspots}
               language={language}
-              pointEditor={captureEnabled}
-              showEditorMarkers={canEditPoints}
+              pointEditor={captureEnabled && !spectatorMode}
+              showEditorMarkers={canEditPoints && !spectatorMode}
               databaseHotspots={editorPoints}
               databaseRoutes={editorRoutes}
               onCapturePoint={saveCoordinatePoint}
