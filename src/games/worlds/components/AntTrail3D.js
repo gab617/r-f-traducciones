@@ -1,5 +1,8 @@
 import * as THREE from "three";
-import { TREE_ANT_TRAIL_CONFIG } from "../data/treeHotspotTasks";
+import {
+  TREE_ANT_TRAIL_CONFIG,
+  TREE_ROUTE_DURATION_CONFIG,
+} from "../data/treeHotspotTasks";
 
 const ANT_TRAIL_HALF_WIDTH = 0.3;
 const ANT_PATH_RADIUS_OFFSET = 0.62;
@@ -130,6 +133,12 @@ export function createAntTrail3D(
     updateAntScale();
   };
 
+  group.userData.resetAnimationClock = (timeMs = performance.now()) => {
+    pathStartedAt = timeMs;
+  };
+
+  group.userData.hasPath = () => pathSegments.length > 0;
+
   group.userData.setAntSpeed = (nextSpeed) => {
     const parsedSpeed = Number(nextSpeed);
     antSpeed = THREE.MathUtils.clamp(
@@ -148,9 +157,9 @@ export function createAntTrail3D(
         start: segment.start.clone().normalize(),
         end: segment.end.clone().normalize(),
         durationMs: THREE.MathUtils.clamp(
-          Number(segment.durationMs) || 850,
-          300,
-          2500
+          Number(segment.durationMs) || TREE_ROUTE_DURATION_CONFIG.defaultMs,
+          TREE_ROUTE_DURATION_CONFIG.minMs,
+          TREE_ROUTE_DURATION_CONFIG.maxMs
         ),
         curvature: THREE.MathUtils.clamp(
           Number.isFinite(Number(segment.curvature))

@@ -1,5 +1,12 @@
 import * as THREE from "three";
 
+const RAVEN_FLIGHT_PATTERNS = new Set([
+  "orbit",
+  "figure8",
+  "glide",
+  "route",
+]);
+
 /**
  * Crea geometrías compartidas del cuervo (Corvus corax) registradas una sola vez.
  */
@@ -90,6 +97,8 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
     orbitRadiusScale = 1,
     orbitDirection = 1,
     orbitSpeed = 0,
+    flightPattern = "orbit",
+    headYawDeg = 0,
     spinTurnsPerOrbit = 0,
     sharedAssets = null,
     color = 0x0b0e14,
@@ -106,15 +115,32 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
   let currentOrbitSpeed = orbitSpeed;
   let currentOrbitRadiusScale = orbitRadiusScale;
   let currentOrbitDirection = orbitDirection < 0 ? -1 : 1;
+  let currentFlightPattern = RAVEN_FLIGHT_PATTERNS.has(flightPattern)
+    ? flightPattern
+    : "orbit";
   let lastOrbitTime = null;
   let currentOrbitAngle = 0;
+  let currentScale = scale;
+  let currentHeadYawDeg = THREE.MathUtils.clamp(
+    Number(headYawDeg) || 0,
+    -90,
+    90
+  );
+  let hasTravelDirection = false;
+  let lastBodyHeading = null;
+  let turnStretch = 0;
+  const travelDirection = new THREE.Vector3();
+  let lastBodyPitch = null;
 
   const torso = new THREE.Mesh(assets.torsoGeo, assets.material);
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0.22, 0.025, 0);
   const head = new THREE.Mesh(assets.headGeo, assets.material);
-  head.position.set(0.24, 0.025, 0);
+  head.position.set(0.02, 0, 0);
 
   const beak = new THREE.Mesh(assets.beakGeo, assets.material);
-  beak.position.set(0.35, 0.018, 0);
+  beak.position.set(0.13, -0.007, 0);
+  headPivot.add(head, beak);
 
   const tail = new THREE.Mesh(assets.tailGeo, assets.material);
   tail.position.set(-0.2, 0.005, 0);
@@ -129,7 +155,8 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
   tail.matrixAutoUpdate = false;
   tail.updateMatrix();
 
-  bird.add(torso, head, beak, tail);
+  bird.add(torso, headPivot, tail);
+  headPivot.rotation.y = THREE.MathUtils.degToRad(currentHeadYawDeg);
 
   const buildWing = (side, wingGeo) => {
     const shoulderPivot = new THREE.Group();
@@ -175,27 +202,58 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
     }
     lastOrbitTime = seconds;
     const orbitAngle = currentOrbitAngle;
-    const orbitX = isTraveling
-      ? 0
-      : Math.cos(orbitAngle) * orbitRadiusX * currentOrbitRadiusScale;
-    const orbitY = isTraveling
-      ? 0
-      : Math.sin(orbitAngle) * orbitRadiusY * currentOrbitRadiusScale;
-    const tangentX = -Math.sin(orbitAngle)
-      * orbitRadiusX
-      * currentOrbitRadiusScale
-      * currentOrbitDirection;
-    const tangentY = Math.cos(orbitAngle)
-      * orbitRadiusY
-      * currentOrbitRadiusScale
-      * currentOrbitDirection;
-    const heading = isTraveling ? 0 : Math.atan2(tangentY, tangentX);
-    const cycle = Math.sin(t * 0.65);
-    const flapStrength = THREE.MathUtils.smoothstep(cycle, -0.35, 0.45);
+    const radiusX = orbitRadiusX * currentOrbitRadiusScale;
+    const radiusY = orbitRadiusY * currentOrbitRadiusScale;
+    let orbitX = 0;
+    let orbitY = 0;
+    let tangentX = 0;
+    let tangentY = 0;
 
-    bird.rotation.x = orbitAngle * spinTurnsPerOrbit;
+    if (!isTraveling && currentFlightPattern === "figure8") {
+      orbitX = Math.sin(orbitAngle) * radiusX;
+      orbitY = Math.sin(orbitAngle * 2) * radiusY * 0.42;
+      tangentX = Math.cos(orbitAngle) * radiusX;
+      tangentY = Math.cos(orbitAngle * 2) * radiusY * 0.84;
+    } else if (!isTraveling && currentFlightPattern === "glide") {
+      orbitX = Math.cos(orbitAngle) * radiusX * 1.35;
+      orbitY = Math.sin(orbitAngle) * radiusY * 0.24;
+      tangentX = -Math.sin(orbitAngle) * radiusX * 1.35;
+      tangentY = Math.cos(orbitAngle) * radiusY * 0.24;
+    } else if (
+      !isTraveling
+      && currentFlightPattern !== "route"
+    ) {
+      orbitX = Math.cos(orbitAngle) * radiusX;
+      orbitY = Math.sin(orbitAngle) * radiusY;
+      tangentX = -Math.sin(orbitAngle) * radiusX;
+      tangentY = Math.cos(orbitAngle) * radiusY;
+    }
 
-    const w = t * flapSpeed;
+    tangentX *= currentOrbitDirection;
+    tangentY *= currentOrbitDirection;
+    const heading = isTraveling && hasTravelDirection
+      ? Math.atan2(travelDirection.y, travelDirection.x)
+      : currentFlightPattern === "route"
+        ? 0
+        : Math.atan2(tangentY, tangentX);
+    const isGliding = currentFlightPattern === "glide";
+    const cycle = Math.sin(t * (isGliding ? 0.38 : 0.65));
+    const flapStrength = isGliding
+      ? THREE.MathUtils.smoothstep(cycle, 0.25, 0.9) * 0.45
+      : THREE.MathUtils.smoothstep(cycle, -0.35, 0.45);
+
+    bird.rotation.x = isTraveling || currentFlightPattern === "route"
+      ? 0
+      : orbitAngle * spinTurnsPerOrbit;
+    const bodyPitch = isTraveling && hasTravelDirection
+      ? -Math.atan2(
+        travelDirection.z,
+        Math.hypot(travelDirection.x, travelDirection.y)
+      )
+      : 0;
+    bird.rotation.y = bodyPitch;
+
+    const w = t * flapSpeed * (isGliding ? 0.68 : 1);
     const shoulderAngle = Math.sin(w) * (0.42 * flapStrength + 0.04);
     const glideLift = (1 - flapStrength) * 0.14;
 
@@ -218,12 +276,50 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
       bird.position.set(orbitX, orbitY, 0);
       bird.rotation.z = heading;
     }
+
+    if (lastBodyHeading !== null) {
+      const headingDelta = Math.atan2(
+        Math.sin(heading - lastBodyHeading),
+        Math.cos(heading - lastBodyHeading)
+      );
+      const pitchDelta = bodyPitch - (lastBodyPitch ?? bodyPitch);
+      const targetStretch = THREE.MathUtils.clamp(
+        Math.hypot(headingDelta, pitchDelta) * 8,
+        0,
+        1
+      );
+      turnStretch += (targetStretch - turnStretch) * 0.24;
+    }
+    lastBodyHeading = heading;
+    lastBodyPitch = bodyPitch;
+    bird.scale.set(
+      currentScale * (1 + turnStretch * 0.07),
+      currentScale * (1 - turnStretch * 0.035),
+      currentScale
+    );
   };
   group.userData.setTraveling = (traveling) => {
     isTraveling = traveling;
+    if (!traveling) {
+      hasTravelDirection = false;
+      lastBodyHeading = null;
+      lastBodyPitch = null;
+    }
+  };
+  group.userData.setTravelDirection = (direction) => {
+    if (!direction?.isVector3 || direction.lengthSq() < 1e-8) return;
+    travelDirection.copy(direction).normalize();
+    hasTravelDirection = true;
   };
   group.userData.setScale = (nextScale) => {
-    bird.scale.setScalar(nextScale);
+    if (!Number.isFinite(nextScale) || nextScale <= 0) return;
+    currentScale = nextScale;
+    bird.scale.setScalar(currentScale);
+  };
+  group.userData.setHeadYaw = (nextYawDeg) => {
+    if (!Number.isFinite(nextYawDeg)) return;
+    currentHeadYawDeg = THREE.MathUtils.clamp(nextYawDeg, -90, 90);
+    headPivot.rotation.y = THREE.MathUtils.degToRad(currentHeadYawDeg);
   };
   group.userData.setOrbitSpeed = (nextOrbitSpeed) => {
     if (Number.isFinite(nextOrbitSpeed) && nextOrbitSpeed >= 0) {
@@ -238,6 +334,16 @@ export function createRaven3D(trackGeometry, trackMaterial, options = {}) {
   group.userData.setOrbitDirection = (nextDirection) => {
     if (nextDirection === 1 || nextDirection === -1) {
       currentOrbitDirection = nextDirection;
+    }
+  };
+  group.userData.setFlightPattern = (nextPattern) => {
+    if (RAVEN_FLIGHT_PATTERNS.has(nextPattern)) {
+      currentFlightPattern = nextPattern;
+    }
+  };
+  group.userData.setOrbitClock = (seconds) => {
+    if (Number.isFinite(seconds)) {
+      lastOrbitTime = seconds;
     }
   };
 

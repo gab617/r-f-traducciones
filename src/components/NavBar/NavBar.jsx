@@ -51,8 +51,13 @@ export function NavBar() {
   const links = getLinks(pathname);
 
   return (
-    <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full sm:w-[90%] max-w-2xl z-50">
-      <div className="flex items-center justify-around bg-gray-900/85 backdrop-blur-lg border-t border-white/10 rounded-t-2xl px-1 py-1 shadow-2xl shadow-black/50">
+    <nav className="fixed bottom-0 left-1/2 z-50 w-full max-w-2xl -translate-x-1/2 sm:w-[90%]">
+      <div
+        className="flex items-center justify-around rounded-t-2xl border-t border-white/10 bg-gray-900/90 px-1 pt-1 shadow-2xl shadow-black/50 backdrop-blur-lg"
+        style={{
+          paddingBottom: "calc(0.25rem + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
         {links.map(({ to, icon, label, end }) => (
           <NavLink
             key={to}

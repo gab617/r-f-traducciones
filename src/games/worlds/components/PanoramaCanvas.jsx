@@ -5,7 +5,18 @@ import { createAntTrail3D } from "./AntTrail3D";
 import { createLadybug3D } from "./Ladybug3D";
 import { createRaven3D } from "./Raven3D";
 import { TreeAchievementPrompt } from "./TreeAchievementPrompt";
-import { TREE_ANT_TRAIL_CONFIG } from "../data/treeHotspotTasks";
+import { TreeExplorationInfo } from "./TreeExplorationInfo";
+import {
+  getTreeHotspotAnimationDelayMs,
+  getTreeHotspotAnimationStart,
+  getTreeRavenFlightPattern,
+  getTreeHotspotExplorationFact,
+  getTreeHotspotTriggerIds,
+  TREE_ANT_TRAIL_CONFIG,
+  TREE_HOTSPOT_INDICATOR_STATES,
+  TREE_RAVEN_ORBIT_RADIUS_CONFIG,
+  TREE_ROUTE_DURATION_CONFIG,
+} from "../data/treeHotspotTasks";
 
 const VERTICAL_LIMIT = Math.PI / 2 - 0.08;
 const DRAG_SENSITIVITY = 0.004;
@@ -19,6 +30,8 @@ const ZOOM_LEVELS = [1.5, 2, 3, 4, 5, 6, 8, 10];
 const POINT_EDITOR_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 const MIN_ZOOM_FOV = 5;
 const DEFAULT_TAP_TARGET_SCALE = 1;
+// Keep the navigation badge hidden until scene sequences are assigned.
+const SHOW_SEQUENCE_NAVIGATION = false;
 const MIN_TAP_TARGET_SCALE = 0.25;
 const MAX_TAP_TARGET_SCALE = 2.5;
 const HOTSPOT_MODEL_EFFECTS = {
@@ -29,7 +42,44 @@ const HOTSPOT_MODEL_EFFECTS = {
   model_ladybug: "ladybug",
   model_ant_trail: "ant_trail",
 };
+const ANIMATED_EFFECT_TYPES = new Set(["raven", "ladybug", "ant_trail"]);
 const DEFAULT_RAVEN_ORBIT_SPEED = 0.8;
+const MIN_ROUTE_DURATION_MS = TREE_ROUTE_DURATION_CONFIG.minMs;
+const MAX_ROUTE_DURATION_MS = TREE_ROUTE_DURATION_CONFIG.maxMs;
+const MAX_CAMERA_TRANSITION_DURATION_MS = 2500;
+
+function isAnimatedHotspot(hotspot) {
+  return ANIMATED_EFFECT_TYPES.has(
+    HOTSPOT_MODEL_EFFECTS[hotspot?.action_type]
+  );
+}
+
+function hasAnimationTriggerIds(hotspot) {
+  return getTreeHotspotTriggerIds(hotspot?.action_data).length > 0;
+}
+
+function needsTapToStartAnimation(hotspot) {
+  return (
+    isAnimatedHotspot(hotspot)
+    && getTreeHotspotAnimationStart(hotspot?.action_data) === "activate"
+  );
+}
+
+function isHotspotInteractive(hotspot, hasRoute) {
+  return (
+    hotspot.action_type === "look"
+    || hotspot.action_type === "zoom"
+    || hasAssignedHotspotAchievement(hotspot)
+    || Boolean(getTreeHotspotExplorationFact(hotspot.action_data))
+    || hasRoute
+    || needsTapToStartAnimation(hotspot)
+    || hasAnimationTriggerIds(hotspot)
+  );
+}
+
+function isHotspotActionable(hotspot, showEditorMarkers, hasRoute) {
+  return showEditorMarkers || isHotspotInteractive(hotspot, hasRoute);
+}
 
 function getMagnifiedFov(baseFov, magnification) {
   const halfAngle = (baseFov * Math.PI) / 360;
@@ -101,7 +151,9 @@ function createPopObject(
   scale = 1,
   flightSpeed = 1,
   orbitRadiusScale = 1,
-  orbitDirection = 1
+  orbitDirection = 1,
+  flightPattern = "orbit",
+  headYawDeg = 0
 ) {
   if (effect === "raven") {
     return createRaven3D(trackGeometry, trackMaterial, {
@@ -110,6 +162,8 @@ function createPopObject(
       orbitRadiusScale,
       orbitDirection,
       orbitSpeed: DEFAULT_RAVEN_ORBIT_SPEED * flightSpeed,
+      flightPattern,
+      headYawDeg,
       spinTurnsPerOrbit: 1,
       scale,
     });
@@ -199,7 +253,7 @@ function createPopObject(
   return group;
 }
 
-function getLadybugRotationRadians(actionData, key, min, max) {
+function getModelRotationRadians(actionData, key, min, max) {
   const configuredDegrees = Number(actionData?.[key]);
   const degrees = THREE.MathUtils.clamp(
     Number.isFinite(configuredDegrees) ? configuredDegrees : 0,
@@ -209,11 +263,11 @@ function getLadybugRotationRadians(actionData, key, min, max) {
   return THREE.MathUtils.degToRad(degrees);
 }
 
-function applyLadybugRotation(effect, actionData) {
+function applyModelRotation(effect, actionData) {
   effect.rotation.set(
-    getLadybugRotationRadians(actionData, "rotationXDeg", -180, 180),
-    getLadybugRotationRadians(actionData, "rotationYDeg", -180, 180),
-    getLadybugRotationRadians(actionData, "rotationDeg", 0, 360)
+    getModelRotationRadians(actionData, "rotationXDeg", -180, 180),
+    getModelRotationRadians(actionData, "rotationYDeg", -180, 180),
+    getModelRotationRadians(actionData, "rotationDeg", 0, 360)
   );
 }
 
@@ -227,12 +281,23 @@ export function PanoramaCanvas({
   language = "es",
   pointEditor = false,
   showEditorMarkers = false,
+  hideEditorMarkers = false,
+  showTouchTargetSilhouettes = false,
+  showHotspotSignals = true,
+  onToggleHotspotSignals = NOOP,
   databaseHotspots = EMPTY_HOTSPOTS,
   databaseRoutes = EMPTY_HOTSPOTS,
+  ravenRoutePreviewRequest = null,
+  onRavenRoutePreviewComplete = NOOP,
+  selectedDatabaseHotspotId = null,
+  selectedDatabaseHotspotIds = EMPTY_HOTSPOTS,
+  moveSelectedPointsTogether = false,
   focusPointRequest = null,
   onCapturePoint = NOOP,
   onAchievementRequest = NOOP,
   onMovePoint = NOOP,
+  onSelectDatabaseHotspot = NOOP,
+  selectPointOnSceneTap = false,
   achievementPrompt = null,
   onAcceptAchievement = NOOP,
   onCloseAchievement = NOOP,
@@ -241,31 +306,55 @@ export function PanoramaCanvas({
   const mountRef = useRef(null);
   const hotspotActionRef = useRef(() => {});
   const focusPointActionRef = useRef(NOOP);
+  const ravenRoutePreviewActionRef = useRef(NOOP);
+  const ravenRoutePreviewCompleteActionRef = useRef(
+    onRavenRoutePreviewComplete
+  );
   const lastFocusedPointRequestRef = useRef(null);
+  const lastRavenRoutePreviewRequestRef = useRef(null);
   const capturePointActionRef = useRef(onCapturePoint);
   const achievementRequestActionRef = useRef(onAchievementRequest);
   const movePointActionRef = useRef(onMovePoint);
+  const selectDatabaseHotspotActionRef = useRef(onSelectDatabaseHotspot);
+  const selectPointOnSceneTapRef = useRef(selectPointOnSceneTap);
   const startPanoramaPlaybackActionRef = useRef(NOOP);
   const loadColorPanoramaActionRef = useRef(NOOP);
   const restoreZoomActionRef = useRef(NOOP);
   const zoomLevelActionRef = useRef(NOOP);
   const zoomAtCurrentViewActionRef = useRef(NOOP);
   const revealColorActionRef = useRef(NOOP);
+  const sequenceNavigationActionRef = useRef(NOOP);
   const databaseHotspotsRef = useRef(databaseHotspots);
   const databaseRoutesRef = useRef(databaseRoutes);
+  const sequenceHistoryRef = useRef([]);
+  const selectedDatabaseHotspotIdRef = useRef(selectedDatabaseHotspotId);
+  const selectedDatabaseHotspotIdsRef = useRef(selectedDatabaseHotspotIds);
+  const moveSelectedPointsTogetherRef = useRef(moveSelectedPointsTogether);
   const syncDatabaseHotspotsActionRef = useRef(NOOP);
   const syncDatabaseRoutesActionRef = useRef(NOOP);
   const pointEditorRef = useRef(pointEditor);
   const showEditorMarkersRef = useRef(showEditorMarkers);
+  const hideEditorMarkersRef = useRef(hideEditorMarkers);
+  const showTouchTargetSilhouettesRef = useRef(showTouchTargetSilhouettes);
+  const showHotspotSignalsRef = useRef(showHotspotSignals);
   const syncEditorMarkersActionRef = useRef(NOOP);
   const rendererElementRef = useRef(null);
   capturePointActionRef.current = onCapturePoint;
+  ravenRoutePreviewCompleteActionRef.current = onRavenRoutePreviewComplete;
   achievementRequestActionRef.current = onAchievementRequest;
   movePointActionRef.current = onMovePoint;
+  selectDatabaseHotspotActionRef.current = onSelectDatabaseHotspot;
+  selectPointOnSceneTapRef.current = selectPointOnSceneTap;
   databaseHotspotsRef.current = databaseHotspots;
   databaseRoutesRef.current = databaseRoutes;
+  selectedDatabaseHotspotIdRef.current = selectedDatabaseHotspotId;
+  selectedDatabaseHotspotIdsRef.current = selectedDatabaseHotspotIds;
+  moveSelectedPointsTogetherRef.current = moveSelectedPointsTogether;
   pointEditorRef.current = pointEditor;
   showEditorMarkersRef.current = showEditorMarkers;
+  hideEditorMarkersRef.current = hideEditorMarkers;
+  showTouchTargetSilhouettesRef.current = showTouchTargetSilhouettes;
+  showHotspotSignalsRef.current = showHotspotSignals;
   const [loadState, setLoadState] = useState("loading");
   const [isVideoPlaybackBlocked, setIsVideoPlaybackBlocked] = useState(false);
   const [isColorPanoramaLoading, setIsColorPanoramaLoading] = useState(false);
@@ -274,10 +363,34 @@ export function PanoramaCanvas({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState("");
   const [activeHotspotId, setActiveHotspotId] = useState(null);
+  const [activeExplorationFact, setActiveExplorationFact] = useState(null);
+  const [areSceneControlsExpanded, setAreSceneControlsExpanded] =
+    useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(2);
   const [hasColorPanorama, setHasColorPanorama] = useState(false);
   const [isColorRevealed, setIsColorRevealed] = useState(false);
+  const [sequenceHistory, setSequenceHistory] = useState([]);
+  const sequenceStartPoint = databaseHotspots.find(
+    (hotspot) => hotspot.action_type === "initial_view"
+  );
+  const sequenceStartPointId = sequenceStartPoint?.id ?? null;
+  const hasSequenceStart = Boolean(sequenceStartPoint);
+  const currentSequencePointId =
+    sequenceHistory[sequenceHistory.length - 1] ?? sequenceStartPoint?.id;
+  const nextSequenceRoute = databaseRoutes.find(
+    (route) => route.from_hotspot_id === currentSequencePointId
+  );
+  const canAdvanceSequence = Boolean(
+    nextSequenceRoute
+    && databaseHotspots.some(
+      (hotspot) => hotspot.id === nextSequenceRoute.to_hotspot_id
+    )
+  );
+  const updateSequenceHistory = (nextHistory) => {
+    sequenceHistoryRef.current = nextHistory;
+    setSequenceHistory(nextHistory);
+  };
   const activePanorama =
     isAlternatePanoramaActive && alternatePanorama
       ? alternatePanorama
@@ -297,6 +410,26 @@ export function PanoramaCanvas({
     useColorImageForImageBase ? fallbackColorPanorama : colorPanorama;
   const isColorVideoPanorama =
     /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(activeColorPanorama ?? "");
+
+  useEffect(() => {
+    const currentHistory = sequenceHistoryRef.current;
+    if (!sequenceStartPointId) {
+      if (currentHistory.length) {
+        sequenceHistoryRef.current = [];
+        setSequenceHistory([]);
+      }
+      return;
+    }
+
+    if (
+      currentHistory.length === 0
+      || currentHistory[0] !== sequenceStartPointId
+    ) {
+      const nextHistory = [sequenceStartPointId];
+      sequenceHistoryRef.current = nextHistory;
+      setSequenceHistory(nextHistory);
+    }
+  }, [sequenceStartPointId]);
 
   useEffect(() => {
     const syncFullscreenState = () => {
@@ -340,6 +473,7 @@ export function PanoramaCanvas({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
+    const initialCameraFov = camera.fov;
     camera.rotation.order = "YXZ";
     camera.rotation.y = -Math.PI / 2;
     camera.rotation.x = INITIAL_DOWNWARD_PITCH;
@@ -491,6 +625,7 @@ export function PanoramaCanvas({
     let rotationStartY = 0;
     let draggedDatabaseHotspot = null;
     let dragOriginalPosition = null;
+    let dragOriginalGroupPositions = null;
     let dragLatestPosition = null;
     let currentHotspotId = null;
     let currentInitialViewId = null;
@@ -498,6 +633,13 @@ export function PanoramaCanvas({
     const activeRavenEffects = new Set();
     const activeIndicatorObjects = new Set();
     const movingModelEffects = new Map();
+    const movementDirection = new THREE.Vector3();
+    const cameraFollowDirection = new THREE.Vector3();
+    const movementUp = new THREE.Vector3();
+    const movementLateral = new THREE.Vector3();
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const localForward = new THREE.Vector3(1, 0, 0);
+    const movementOrientation = new THREE.Matrix4();
     let savedCameraView = null;
     let activeZoomHotspotId = null;
     const setZoomPanoramaLayer = (zoomed) => {
@@ -688,13 +830,60 @@ export function PanoramaCanvas({
             + 2 * inverse * eased * movement.control.z
             + eased * eased * movement.end.z
         );
-        effectObject.quaternion
-          .copy(movement.startQuaternion)
-          .slerp(movement.endQuaternion, eased);
+        if (movement.ravenRoute) {
+          // Keep the raven upright along the route tangent; interpolating marker
+          // quaternions can roll it upside down on return legs.
+          movementDirection
+            .copy(movement.startTangent)
+            .multiplyScalar(1 - eased)
+            .addScaledVector(movement.endTangent, eased)
+            .normalize();
+          movementUp.copy(worldUp);
+          if (Math.abs(movementDirection.dot(worldUp)) > 0.98) {
+            movementUp.set(0, 0, 1);
+          }
+          movementLateral
+            .crossVectors(movementDirection, movementUp)
+            .normalize();
+          movementUp
+            .crossVectors(movementLateral, movementDirection)
+            .normalize();
+          movementOrientation.makeBasis(
+            movementDirection,
+            movementUp,
+            movementLateral
+          );
+          effectObject.quaternion.setFromRotationMatrix(movementOrientation);
+          effectObject.userData.setTravelDirection?.(localForward);
+        } else {
+          effectObject.quaternion
+            .copy(movement.startQuaternion)
+            .slerp(movement.endQuaternion, eased);
+        }
+        if (movement.previewState?.followElement) {
+          cameraFollowDirection.copy(effectObject.position).normalize();
+          camera.rotation.x = Math.asin(
+            THREE.MathUtils.clamp(cameraFollowDirection.y, -1, 1)
+          );
+          const targetYaw = Math.atan2(
+            -cameraFollowDirection.x,
+            -cameraFollowDirection.z
+          );
+          const yawDelta = Math.atan2(
+            Math.sin(targetYaw - camera.rotation.y),
+            Math.cos(targetYaw - camera.rotation.y)
+          );
+          camera.rotation.y += yawDelta;
+        }
 
         if (progress >= 1) {
           if (movement.ravenRoute) {
             advanceRavenRoute(effectObject, movement);
+          } else if (
+            movement.activateDestinationOnArrival
+            || movement.loopSequenceOnArrival
+          ) {
+            finishMovementAtDestination(effectObject, movement);
           } else {
             movingModelEffects.delete(effectObject);
             effectObject.userData.setTraveling?.(false);
@@ -713,9 +902,14 @@ export function PanoramaCanvas({
       activeIndicatorObjects.forEach((hotspotObject) => {
         const pulse = 0.5 + 0.5 * Math.sin(now / 260);
         const scale = 0.9 + pulse * 0.28;
-        hotspotObject.signalPulse.scale.setScalar(scale);
-        hotspotObject.signalRing.scale.setScalar(scale);
-        hotspotObject.signalPulseMaterial.opacity = 0.35 + pulse * 0.65;
+        if (hotspotObject.indicatorStyle === "glow") {
+          hotspotObject.signalGlow.scale.setScalar(0.9 + pulse * 0.7);
+          hotspotObject.signalGlow.material.opacity = 0.08 + pulse * 0.18;
+        } else {
+          hotspotObject.signalPulse.scale.setScalar(scale);
+          hotspotObject.signalRing.scale.setScalar(scale);
+          hotspotObject.signalPulseMaterial.opacity = 0.35 + pulse * 0.65;
+        }
       });
       if (colorRevealTarget !== null) {
         const amount = Math.min((now - colorRevealStartedAt) / 2400, 1);
@@ -776,22 +970,108 @@ export function PanoramaCanvas({
       }
     };
 
+    const finishModelMovement = (effectObject, movement) => {
+      movingModelEffects.delete(effectObject);
+      effectObject.userData.setTraveling?.(false);
+      if (!movement.previewState) return;
+
+      const { parent, position, quaternion, visible } = movement.previewState;
+      if (parent) parent.add(effectObject);
+      effectObject.position.copy(position);
+      effectObject.quaternion.copy(quaternion);
+      effectObject.visible = visible;
+      if (movement.previewState.cameraView) {
+        animateCameraTo(
+          movement.previewState.cameraView,
+          480,
+          false,
+          () =>
+            ravenRoutePreviewCompleteActionRef.current(
+              movement.previewState.previewId
+            )
+        );
+      } else {
+        ravenRoutePreviewCompleteActionRef.current(
+          movement.previewState.previewId
+        );
+      }
+    };
+
     const databaseHotspotObjects = new Map();
     const databaseHotspotTargets = [];
     const databaseRoutesByStartId = new Map();
+    const areEditorMarkersVisible = () =>
+      showEditorMarkersRef.current && !hideEditorMarkersRef.current;
     const databaseRingGeometry = trackGeometry(
       new THREE.TorusGeometry(0.18, 0.035, 6, 20)
     );
     const databaseRingMaterial = trackMaterial(
       new THREE.MeshBasicMaterial({ color: 0xfb7185 })
     );
-    const indicatorPulseMaterial = trackMaterial(
+    const databaseTouchOutlineGeometry = trackGeometry(
+      new THREE.TorusGeometry(0.52, 0.025, 6, 40)
+    );
+    const databaseTouchFillGeometry = trackGeometry(
+      new THREE.CircleGeometry(0.52, 40)
+    );
+    const databaseTouchOutlineMaterial = trackMaterial(
       new THREE.MeshBasicMaterial({
         color: 0x6ee7b7,
         transparent: true,
-        opacity: 0.9,
+        opacity: 0.95,
+        depthTest: false,
         depthWrite: false,
+        side: THREE.DoubleSide,
       })
+    );
+    const databaseTouchFillMaterial = trackMaterial(
+      new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0.12,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    const indicatorPulseMaterials = Object.fromEntries(
+      TREE_HOTSPOT_INDICATOR_STATES.map(({ id, color }) => [
+        id,
+        trackMaterial(
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.9,
+            depthWrite: false,
+          })
+        ),
+      ])
+    );
+    const indicatorSolidMaterials = Object.fromEntries(
+      TREE_HOTSPOT_INDICATOR_STATES.map(({ id, color }) => [
+        id,
+        trackMaterial(
+          new THREE.MeshBasicMaterial({
+            color,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        ),
+      ])
+    );
+    const indicatorGlowMaterials = Object.fromEntries(
+      TREE_HOTSPOT_INDICATOR_STATES.map(({ id, color }) => [
+        id,
+        trackMaterial(
+          new THREE.MeshBasicMaterial({
+            color,
+            transparent: true,
+            opacity: 0.18,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        ),
+      ])
     );
     const indicatorSparkleShape = new THREE.Shape();
     indicatorSparkleShape
@@ -813,20 +1093,6 @@ export function PanoramaCanvas({
     const indicatorDotGeometry = trackGeometry(
       new THREE.CircleGeometry(0.12, 16)
     );
-    const indicatorSparkleMaterial = trackMaterial(
-      new THREE.MeshBasicMaterial({
-        color: 0xa7f3d0,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    const indicatorIconMaterial = trackMaterial(
-      new THREE.MeshBasicMaterial({
-        color: 0xfde68a,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
     const databaseCenterGeometry = trackGeometry(
       new THREE.SphereGeometry(0.075, 10, 8)
     );
@@ -847,25 +1113,173 @@ export function PanoramaCanvas({
       })
     );
 
+    const clearHotspotAnimationTimer = (hotspotObject) => {
+      if (!hotspotObject || hotspotObject.animationStartTimer === null) return;
+      clearTimeout(hotspotObject.animationStartTimer);
+      hotspotObject.animationStartTimer = null;
+    };
+
+    const startHotspotAnimationNow = (hotspotObject) => {
+      clearHotspotAnimationTimer(hotspotObject);
+      const effect = hotspotObject?.effect;
+      if (!effect || !effect.userData.animateFlight) return;
+      if (hotspotObject.effectType === "ant_trail") {
+        effect.userData.resetAnimationClock?.(performance.now());
+      } else if (hotspotObject.effectType === "raven") {
+        effect.userData.setOrbitClock?.(performance.now() / 1000);
+      }
+      startRavenFlight(effect);
+      scheduleRender();
+    };
+
+    const scheduleHotspotAnimationStart = (hotspotObject, delayMs) => {
+      clearHotspotAnimationTimer(hotspotObject);
+      if (!hotspotObject?.effect?.userData.animateFlight) return;
+      if (!hotspotObject.effect.visible) return;
+      if (delayMs <= 0) {
+        startHotspotAnimationNow(hotspotObject);
+        return;
+      }
+      hotspotObject.animationStartTimer = setTimeout(() => {
+        hotspotObject.animationStartTimer = null;
+        if (disposed) return;
+        startHotspotAnimationNow(hotspotObject);
+      }, delayMs);
+    };
+
+    const applyHotspotAnimationPolicy = (
+      hotspotObject,
+      { force = false } = {}
+    ) => {
+      const effect = hotspotObject.effect;
+      if (!effect || !effect.userData.animateFlight) {
+        clearHotspotAnimationTimer(hotspotObject);
+        if (
+          hotspotObject.animationEffect
+          && hotspotObject.animationEffect !== effect
+        ) {
+          stopRavenFlight(hotspotObject.animationEffect);
+        }
+        hotspotObject.animationEffect = null;
+        hotspotObject.animationPolicyKey = null;
+        return;
+      }
+
+      const mode = getTreeHotspotAnimationStart(
+        hotspotObject.hotspot?.action_data
+      );
+      const delayMs = getTreeHotspotAnimationDelayMs(
+        hotspotObject.hotspot?.action_data
+      );
+      const policyKey = `${hotspotObject.effectType}|${mode}|${delayMs}`;
+      if (
+        !force
+        && hotspotObject.animationEffect === effect
+        && hotspotObject.animationPolicyKey === policyKey
+      ) {
+        return;
+      }
+
+      clearHotspotAnimationTimer(hotspotObject);
+      stopRavenFlight(effect);
+      hotspotObject.animationEffect = effect;
+      hotspotObject.animationPolicyKey = policyKey;
+
+      const hasRenderableEffect =
+        hotspotObject.effectType !== "ant_trail"
+        || Boolean(effect.userData.hasPath?.());
+      if (!effect.visible || !hasRenderableEffect) {
+        scheduleRender();
+        return;
+      }
+
+      if (hotspotObject.effectType === "ant_trail") {
+        effect.userData.resetAnimationClock?.(performance.now());
+      }
+      // Deja el modelo en su pose inicial aunque la animación esté pausada.
+      effect.userData.animateFlight(performance.now() / 1000, 0);
+
+      if (mode === "load") {
+        scheduleHotspotAnimationStart(hotspotObject, delayMs);
+      }
+      scheduleRender();
+    };
+
+    const restartHotspotAnimation = (hotspotObject) => {
+      const effect = hotspotObject?.effect;
+      if (!effect || !effect.userData.animateFlight) return;
+      const delayMs = getTreeHotspotAnimationDelayMs(
+        hotspotObject.hotspot?.action_data
+      );
+      clearHotspotAnimationTimer(hotspotObject);
+      stopRavenFlight(effect);
+      if (!effect.visible) return;
+      if (hotspotObject.effectType === "ant_trail") {
+        effect.userData.resetAnimationClock?.(performance.now());
+        effect.userData.animateFlight(performance.now() / 1000, 0);
+      }
+      scheduleHotspotAnimationStart(hotspotObject, delayMs);
+    };
+
+    const activateHotspotAnimations = (hotspot) => {
+      const sourceObject = databaseHotspotObjects.get(hotspot.id);
+      if (sourceObject && needsTapToStartAnimation(hotspot)) {
+        restartHotspotAnimation(sourceObject);
+      }
+      getTreeHotspotTriggerIds(hotspot.action_data).forEach((targetId) => {
+        if (targetId === hotspot.id) return;
+        const targetObject = databaseHotspotObjects.get(targetId);
+        if (targetObject) restartHotspotAnimation(targetObject);
+      });
+    };
+
     const syncDatabaseHotspotIndicator = (hotspotObject) => {
       const { hotspot } = hotspotObject;
-      const isInteractive =
-        hotspot.action_type === "look"
-        || hotspot.action_type === "zoom"
-        || hasAssignedHotspotAchievement(hotspot)
-        || databaseRoutesByStartId.has(hotspot.id);
+      const isInteractive = isHotspotInteractive(
+        hotspot,
+        databaseRoutesByStartId.has(hotspot.id)
+      );
       const configuredIndicator = hotspot.action_data?.indicator
         ?? (hotspot.action_data?.showIndicator === false ? "none" : "pulse");
-      const indicator = ["pulse", "icon", "ring", "dot", "none"].includes(configuredIndicator)
+      const indicator = [
+        "glow",
+        "pulse",
+        "icon",
+        "ring",
+        "dot",
+        "none",
+      ].includes(configuredIndicator)
         ? configuredIndicator
         : "pulse";
+      const configuredState = hotspot.action_data?.indicatorState;
+      const indicatorState = TREE_HOTSPOT_INDICATOR_STATES.some(
+        (state) => state.id === configuredState
+      )
+        ? configuredState
+        : "base";
       const hiddenDuringZoom =
         isZoomLayerActive && activeZoomHotspotId === hotspot.id;
       const showIndicator =
-        isInteractive && indicator !== "none" && !hiddenDuringZoom;
+        showHotspotSignalsRef.current
+        && isInteractive
+        && indicator !== "none"
+        && !hiddenDuringZoom;
 
-      hotspotObject.signalGroup.position.y =
-        showEditorMarkersRef.current ? 0.56 : 0;
+      const pulseMaterial = indicatorPulseMaterials[indicatorState];
+      const solidMaterial = indicatorSolidMaterials[indicatorState];
+      const glowMaterial = indicatorGlowMaterials[indicatorState];
+      hotspotObject.indicatorStyle = indicator;
+      hotspotObject.signalPulse.material = pulseMaterial;
+      hotspotObject.signalRing.material = pulseMaterial;
+      hotspotObject.sparkleIcon.material = solidMaterial;
+      hotspotObject.signalDot.material = solidMaterial;
+      hotspotObject.signalGlow.material = glowMaterial;
+      hotspotObject.signalPulseMaterial = pulseMaterial;
+      const markersVisible = areEditorMarkersVisible();
+      const touchTargetVisible =
+        showTouchTargetSilhouettesRef.current
+        && showEditorMarkersRef.current;
+      hotspotObject.signalGroup.position.y = markersVisible ? 0.56 : 0;
       hotspotObject.signalGroup.visible = showIndicator;
       hotspotObject.signalPulse.visible =
         showIndicator && indicator === "pulse";
@@ -874,13 +1288,26 @@ export function PanoramaCanvas({
       hotspotObject.signalRing.visible =
         showIndicator && indicator === "ring";
       hotspotObject.signalDot.visible =
-        showIndicator && indicator === "dot";
-      hotspotObject.center.visible = showEditorMarkersRef.current;
+        showIndicator && (indicator === "dot" || indicator === "glow");
+      hotspotObject.signalGlow.visible =
+        showIndicator && indicator === "glow";
+      hotspotObject.center.visible = markersVisible;
       hotspotObject.ring.visible =
-        showEditorMarkersRef.current && !hotspotObject.effectType;
-      hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
+        markersVisible && !hotspotObject.effectType;
+      hotspotObject.numberLabel.visible = markersVisible;
+      hotspotObject.touchTargetFill.visible = touchTargetVisible;
+      hotspotObject.touchTargetOutline.visible = touchTargetVisible;
+      const isSelected =
+        markersVisible
+        && selectedDatabaseHotspotIdRef.current === hotspot.id;
+      hotspotObject.numberLabel.scale.setScalar(isSelected ? 0.68 : 0.52);
+      hotspotObject.ring.scale.setScalar(isSelected ? 1.35 : 1);
+      hotspotObject.center.scale.setScalar(isSelected ? 1.35 : 1);
 
-      if (showIndicator && (indicator === "pulse" || indicator === "ring")) {
+      if (
+        showIndicator
+        && ["pulse", "ring", "glow"].includes(indicator)
+      ) {
         activeIndicatorObjects.add(hotspotObject);
         if (modelAnimationFrameId === null && isVisible) {
           modelAnimationFrameId = requestAnimationFrame(animateModelEffects);
@@ -889,7 +1316,9 @@ export function PanoramaCanvas({
         activeIndicatorObjects.delete(hotspotObject);
         hotspotObject.signalPulse.scale.setScalar(1);
         hotspotObject.signalRing.scale.setScalar(1);
-        hotspotObject.signalPulseMaterial.opacity = 0.9;
+        pulseMaterial.opacity = 0.9;
+        hotspotObject.signalGlow.scale.setScalar(1);
+        glowMaterial.opacity = 0.18;
       }
     };
 
@@ -919,14 +1348,25 @@ export function PanoramaCanvas({
       const ravenOrbitRadiusScale = THREE.MathUtils.clamp(
         Number.isFinite(configuredOrbitRadiusScale)
           ? configuredOrbitRadiusScale
-          : 1,
-        0.25,
-        2.5
+          : TREE_RAVEN_ORBIT_RADIUS_CONFIG.defaultScale,
+        TREE_RAVEN_ORBIT_RADIUS_CONFIG.minScale,
+        TREE_RAVEN_ORBIT_RADIUS_CONFIG.maxScale
       );
       const configuredOrbitDirection = Number(
         hotspotObject.hotspot.action_data?.orbitDirection
       );
       const ravenOrbitDirection = configuredOrbitDirection === -1 ? -1 : 1;
+      const ravenFlightPattern = getTreeRavenFlightPattern(
+        hotspotObject.hotspot.action_data
+      );
+      const configuredHeadYaw = Number(
+        hotspotObject.hotspot.action_data?.headYawDeg
+      );
+      const ravenHeadYawDeg = THREE.MathUtils.clamp(
+        Number.isFinite(configuredHeadYaw) ? configuredHeadYaw : 0,
+        -90,
+        90
+      );
       const configuredLadybugScale = Number(
         hotspotObject.hotspot.action_data?.scale
       );
@@ -975,8 +1415,15 @@ export function PanoramaCanvas({
       );
       if (hotspotObject.effectType === effectType) {
         hotspotObject.ring.visible = !effectType;
-        hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
-        if (hotspotObject.effect) hotspotObject.effect.visible = true;
+        hotspotObject.numberLabel.visible = areEditorMarkersVisible();
+        if (hotspotObject.effect) {
+          hotspotObject.effect.visible = effectType !== "ant_trail"
+            || Boolean(hotspotObject.effect.userData.hasPath?.());
+          applyModelRotation(
+            hotspotObject.effect,
+            hotspotObject.hotspot.action_data
+          );
+        }
         syncDatabaseHotspotIndicator(hotspotObject);
         if (effectType === "raven" && hotspotObject.effect) {
           hotspotObject.effect.userData.setScale?.(ravenScale);
@@ -989,14 +1436,12 @@ export function PanoramaCanvas({
           hotspotObject.effect.userData.setOrbitDirection?.(
             ravenOrbitDirection
           );
-          startRavenFlight(hotspotObject.effect);
+          hotspotObject.effect.userData.setFlightPattern?.(
+            ravenFlightPattern
+          );
+          hotspotObject.effect.userData.setHeadYaw?.(ravenHeadYawDeg);
         } else if (effectType === "ladybug" && hotspotObject.effect) {
           hotspotObject.effect.scale.setScalar(ladybugScale);
-          applyLadybugRotation(
-            hotspotObject.effect,
-            hotspotObject.hotspot.action_data
-          );
-          startRavenFlight(hotspotObject.effect);
         } else if (effectType === "ant_trail" && hotspotObject.effect) {
           hotspotObject.effect.userData.setAntCount?.(antCount);
           hotspotObject.effect.userData.setAntScale?.(antScale);
@@ -1006,12 +1451,8 @@ export function PanoramaCanvas({
           && hotspotObject.effect
         ) {
           hotspotObject.effect.scale.setScalar(modelScale);
-        } else if (
-          effectType !== "ant_trail"
-          && hotspotObject.effect?.userData.animateFlight
-        ) {
-          startRavenFlight(hotspotObject.effect);
         }
+        applyHotspotAnimationPolicy(hotspotObject);
         return;
       }
 
@@ -1020,12 +1461,16 @@ export function PanoramaCanvas({
         stopModelMovement(hotspotObject.effect);
         hotspotObject.effect.removeFromParent();
         hotspotObject.effect = null;
+        hotspotObject.antTrailPathKey = null;
       }
 
       hotspotObject.effectType = effectType;
       hotspotObject.ring.visible = !effectType;
-      hotspotObject.numberLabel.visible = showEditorMarkersRef.current;
+      hotspotObject.numberLabel.visible = areEditorMarkersVisible();
       if (!effectType) {
+        clearHotspotAnimationTimer(hotspotObject);
+        hotspotObject.animationEffect = null;
+        hotspotObject.animationPolicyKey = null;
         syncDatabaseHotspotIndicator(hotspotObject);
         return;
       }
@@ -1037,15 +1482,13 @@ export function PanoramaCanvas({
         ravenScale,
         ravenFlightSpeed,
         ravenOrbitRadiusScale,
-        ravenOrbitDirection
+        ravenOrbitDirection,
+        ravenFlightPattern,
+        ravenHeadYawDeg
       );
       if (effectType !== "ant_trail") effect.position.z = 0.65;
       if (effectType === "ladybug") {
         effect.scale.setScalar(ladybugScale);
-        applyLadybugRotation(
-          effect,
-          hotspotObject.hotspot.action_data
-        );
       }
       if (["leaf", "bloom", "trunk"].includes(effectType)) {
         effect.scale.setScalar(modelScale);
@@ -1062,10 +1505,9 @@ export function PanoramaCanvas({
         hotspotObject.marker.add(effect);
       }
       hotspotObject.effect = effect;
+      applyModelRotation(effect, hotspotObject.hotspot.action_data);
       syncDatabaseHotspotIndicator(hotspotObject);
-      if (effect.userData.animateFlight && effectType !== "ant_trail") {
-        startRavenFlight(effect);
-      }
+      applyHotspotAnimationPolicy(hotspotObject);
     };
 
     const setDatabaseHotspotPosition = (hotspotId, position) => {
@@ -1086,6 +1528,26 @@ export function PanoramaCanvas({
         v: position.v,
       };
       scheduleRender();
+    };
+
+    const getGroupPositionsAtAnchor = (anchorPosition) => {
+      if (
+        !dragOriginalPosition
+        || !Array.isArray(dragOriginalGroupPositions)
+        || dragOriginalGroupPositions.length < 2
+      ) {
+        return null;
+      }
+
+      let deltaU = anchorPosition.u - dragOriginalPosition.u;
+      if (deltaU > 0.5) deltaU -= 1;
+      if (deltaU < -0.5) deltaU += 1;
+      const deltaV = anchorPosition.v - dragOriginalPosition.v;
+      return dragOriginalGroupPositions.map(({ id, u, v }) => ({
+        id,
+        u: Number((((u + deltaU) % 1) + 1).toFixed(6)) % 1,
+        v: Number(THREE.MathUtils.clamp(v + deltaV, 0, 1).toFixed(6)),
+      }));
     };
 
     const syncDatabaseAntTrailPaths = () => {
@@ -1159,12 +1621,18 @@ export function PanoramaCanvas({
           });
         }
 
-        trail.userData.setPath(segments);
-        if (segments.length > 0) {
-          startRavenFlight(trail);
-        } else {
-          stopRavenFlight(trail);
+        const pathKey = JSON.stringify(segments);
+        if (originObject.antTrailPathKey === pathKey) {
+          const hasPath = segments.length > 0;
+          if (trail.visible !== hasPath) {
+            trail.visible = hasPath;
+            scheduleRender();
+          }
+          return;
         }
+        originObject.antTrailPathKey = pathKey;
+        trail.userData.setPath(segments);
+        applyHotspotAnimationPolicy(originObject, { force: true });
       });
     };
 
@@ -1206,6 +1674,8 @@ export function PanoramaCanvas({
           existing.hitTarget.scale.setScalar(
             getTapTargetScale(hotspot.action_data)
           );
+          existing.touchTargetFill.scale.copy(existing.hitTarget.scale);
+          existing.touchTargetOutline.scale.copy(existing.hitTarget.scale);
           setDatabaseHotspotPosition(hotspot.id, {
             u: Number(hotspot.u),
             v: Number(hotspot.v),
@@ -1218,12 +1688,11 @@ export function PanoramaCanvas({
             existing.numberTexture.needsUpdate = true;
           }
           const targetIndex = databaseHotspotTargets.indexOf(existing.hitTarget);
-          const isActionable =
-            hotspot.action_type === "look"
-            || hotspot.action_type === "zoom"
-            || hasAssignedHotspotAchievement(hotspot)
-            || showEditorMarkersRef.current
-            || databaseRoutesByStartId.has(hotspot.id);
+          const isActionable = isHotspotActionable(
+            hotspot,
+            showEditorMarkersRef.current,
+            databaseRoutesByStartId.has(hotspot.id)
+          );
           if (isActionable && targetIndex === -1) {
             databaseHotspotTargets.push(existing.hitTarget);
           } else if (!isActionable && targetIndex !== -1) {
@@ -1257,9 +1726,30 @@ export function PanoramaCanvas({
           databaseHitGeometry,
           databaseHitMaterial
         );
-        hitTarget.scale.setScalar(getTapTargetScale(hotspot.action_data));
+        const tapTargetScale = getTapTargetScale(hotspot.action_data);
+        hitTarget.scale.setScalar(tapTargetScale);
         hitTarget.userData.databaseHotspotId = hotspot.id;
         marker.add(hitTarget);
+
+        const touchTargetFill = new THREE.Mesh(
+          databaseTouchFillGeometry,
+          databaseTouchFillMaterial
+        );
+        touchTargetFill.position.z = 0.1;
+        touchTargetFill.scale.setScalar(tapTargetScale);
+        touchTargetFill.renderOrder = 4;
+        touchTargetFill.visible = false;
+        marker.add(touchTargetFill);
+
+        const touchTargetOutline = new THREE.Mesh(
+          databaseTouchOutlineGeometry,
+          databaseTouchOutlineMaterial
+        );
+        touchTargetOutline.position.z = 0.11;
+        touchTargetOutline.scale.setScalar(tapTargetScale);
+        touchTargetOutline.renderOrder = 5;
+        touchTargetOutline.visible = false;
+        marker.add(touchTargetOutline);
 
         const numberCanvas = document.createElement("canvas");
         numberCanvas.width = 128;
@@ -1284,13 +1774,13 @@ export function PanoramaCanvas({
         signalGroup.position.z = 0.14;
         const signalPulse = new THREE.Mesh(
           indicatorSparkleGeometry,
-          indicatorPulseMaterial
+          indicatorPulseMaterials.base
         );
         signalPulse.renderOrder = 2;
         signalGroup.add(signalPulse);
         const sparkleIcon = new THREE.Mesh(
           indicatorSparkleGeometry,
-          indicatorIconMaterial
+          indicatorSolidMaterials.base
         );
         sparkleIcon.position.z = 0.08;
         sparkleIcon.scale.setScalar(1.3);
@@ -1298,13 +1788,20 @@ export function PanoramaCanvas({
         signalGroup.add(sparkleIcon);
         const signalRing = new THREE.Mesh(
           indicatorRingGeometry,
-          indicatorPulseMaterial
+          indicatorPulseMaterials.base
         );
         signalRing.renderOrder = 2;
         signalGroup.add(signalRing);
+        const signalGlow = new THREE.Mesh(
+          indicatorRingGeometry,
+          indicatorGlowMaterials.base
+        );
+        signalGlow.position.z = -0.015;
+        signalGlow.renderOrder = 1;
+        signalGroup.add(signalGlow);
         const signalDot = new THREE.Mesh(
           indicatorDotGeometry,
-          indicatorSparkleMaterial
+          indicatorSolidMaterials.base
         );
         signalDot.renderOrder = 2;
         signalGroup.add(signalDot);
@@ -1316,6 +1813,8 @@ export function PanoramaCanvas({
           ring,
           center,
           hitTarget,
+          touchTargetFill,
+          touchTargetOutline,
           hotspot,
           displayNumber: index + 1,
           numberCanvas,
@@ -1326,20 +1825,26 @@ export function PanoramaCanvas({
           signalPulse,
           sparkleIcon,
           signalRing,
+          signalGlow,
           signalDot,
-          signalPulseMaterial: indicatorPulseMaterial,
+          signalPulseMaterial: indicatorPulseMaterials.base,
+          indicatorStyle: "pulse",
           effect: null,
           effectType: null,
+          animationStartTimer: null,
+          animationEffect: null,
+          animationPolicyKey: null,
+          antTrailPathKey: null,
         };
         syncDatabaseHotspotEffect(hotspotObject);
         syncDatabaseHotspotIndicator(hotspotObject);
         databaseHotspotObjects.set(hotspot.id, hotspotObject);
         if (
-          hotspot.action_type === "look"
-          || hotspot.action_type === "zoom"
-          || hasAssignedHotspotAchievement(hotspot)
-          || showEditorMarkersRef.current
-          || databaseRoutesByStartId.has(hotspot.id)
+          isHotspotActionable(
+            hotspot,
+            showEditorMarkersRef.current,
+            databaseRoutesByStartId.has(hotspot.id)
+          )
         ) {
           databaseHotspotTargets.push(hitTarget);
         }
@@ -1347,6 +1852,7 @@ export function PanoramaCanvas({
 
       databaseHotspotObjects.forEach((hotspotObject, hotspotId) => {
         if (currentIds.has(hotspotId)) return;
+        clearHotspotAnimationTimer(hotspotObject);
         activeIndicatorObjects.delete(hotspotObject);
         if (hotspotObject.effect) {
           stopRavenFlight(hotspotObject.effect);
@@ -1459,6 +1965,53 @@ export function PanoramaCanvas({
       cameraFrameId = requestAnimationFrame(animate);
     };
 
+    const activateDestinationHotspot = (
+      destinationObject,
+      arrivalActivationChain
+    ) => {
+      const destinationId = destinationObject?.hotspot.id;
+      if (!destinationId || arrivalActivationChain.has(destinationId)) return;
+      activateDatabaseHotspot(
+        destinationObject.hotspot,
+        new Set([...arrivalActivationChain, destinationId])
+      );
+    };
+
+    const finishMovementAtDestination = (effectObject, movement) => {
+      const destinationObject = databaseHotspotObjects.get(
+        movement.destinationId
+      );
+      const arrivalActivationChain =
+        movement.arrivalActivationChain ?? new Set([movement.originId]);
+      const shouldActivateDestination =
+        !movement.previewState
+        && destinationObject
+        && (
+          movement.loopSequenceOnArrival
+          || !arrivalActivationChain.has(destinationObject.hotspot.id)
+        );
+
+      finishModelMovement(effectObject, movement);
+      if (!movement.previewState && movement.sourceState) {
+        const { parent, position, quaternion, visible } =
+          movement.sourceState;
+        if (parent) parent.add(effectObject);
+        effectObject.position.copy(position);
+        effectObject.quaternion.copy(quaternion);
+        effectObject.visible = visible;
+      }
+      if (shouldActivateDestination) {
+        if (movement.loopSequenceOnArrival) {
+          activateDatabaseHotspot(destinationObject.hotspot);
+        } else {
+          activateDestinationHotspot(
+            destinationObject,
+            arrivalActivationChain
+          );
+        }
+      }
+    };
+
     const startPendingInitialView = () => {
       if (!pendingInitialView || !isPanoramaReady || !isVisible) return;
       const targetView = pendingInitialView;
@@ -1476,7 +2029,8 @@ export function PanoramaCanvas({
       effect,
       destinationHotspotObject,
       durationMs,
-      movement
+      movement,
+      route = null
     ) => {
       if (!effect || !destinationHotspotObject?.marker) return false;
       scene.updateMatrixWorld(true);
@@ -1502,9 +2056,11 @@ export function PanoramaCanvas({
       );
       const configuredDuration = Number(durationMs);
       const duration = THREE.MathUtils.clamp(
-        Number.isFinite(configuredDuration) ? configuredDuration : 850,
-        300,
-        2500
+        Number.isFinite(configuredDuration)
+          ? configuredDuration
+          : TREE_ROUTE_DURATION_CONFIG.defaultMs,
+        MIN_ROUTE_DURATION_MS,
+        MAX_ROUTE_DURATION_MS
       );
 
       effect.visible = true;
@@ -1513,12 +2069,17 @@ export function PanoramaCanvas({
         start,
         control,
         end,
+        startTangent: control.clone().sub(start),
+        endTangent: end.clone().sub(control),
         startQuaternion,
         endQuaternion,
         startedAt: performance.now(),
         pausedAt: isVisible ? null : performance.now(),
         duration,
         destinationId: destinationHotspotObject.hotspot.id,
+        activateDestinationOnArrival:
+          route?.activate_destination_on_arrival === true,
+        loopSequenceOnArrival: route?.loop_sequence === true,
       });
       movingModelEffects.set(effect, movement);
 
@@ -1530,9 +2091,15 @@ export function PanoramaCanvas({
 
     const advanceRavenRoute = (effect, movement) => {
       const { originId, destinationId, visitedPointIds } = movement;
+      if (
+        movement.activateDestinationOnArrival
+        || movement.loopSequenceOnArrival
+      ) {
+        finishMovementAtDestination(effect, movement);
+        return;
+      }
       if (destinationId === originId) {
-        movingModelEffects.delete(effect);
-        effect.userData.setTraveling?.(false);
+        finishModelMovement(effect, movement);
         return;
       }
 
@@ -1545,7 +2112,8 @@ export function PanoramaCanvas({
           effect,
           origin,
           Number(nextRoute.duration_ms) || movement.returnDuration,
-          movement
+          movement,
+          nextRoute
         );
         return;
       }
@@ -1561,7 +2129,8 @@ export function PanoramaCanvas({
           effect,
           nextPoint,
           Number(nextRoute.duration_ms),
-          movement
+          movement,
+          nextRoute
         );
         return;
       }
@@ -1571,24 +2140,41 @@ export function PanoramaCanvas({
         return;
       }
 
-      movingModelEffects.delete(effect);
-      effect.userData.setTraveling?.(false);
+      finishModelMovement(effect, movement);
     };
 
     const moveModelToDestination = (
       sourceHotspotObject,
       destinationHotspotObject,
-      durationMs
+      durationMs,
+      options = {}
     ) => {
       const effect = sourceHotspotObject?.effect;
       if (!effect || !destinationHotspotObject?.marker) return false;
 
       stopModelMovement(effect);
+      const previewState = options.preview
+        ? {
+          parent: effect.parent,
+          position: effect.position.clone(),
+          quaternion: effect.quaternion.clone(),
+          visible: effect.visible,
+          previewId: options.previewId,
+          followElement: options.followElement === true,
+          cameraView: options.followElement ? readCameraView() : null,
+        }
+        : null;
+      if (options.followElement && cameraFrameId !== null) {
+        cancelAnimationFrame(cameraFrameId);
+        cameraFrameId = null;
+      }
       const configuredDuration = Number(durationMs);
       const initialDuration = THREE.MathUtils.clamp(
-        Number.isFinite(configuredDuration) ? configuredDuration : 850,
-        300,
-        2500
+        Number.isFinite(configuredDuration)
+          ? configuredDuration
+          : TREE_ROUTE_DURATION_CONFIG.defaultMs,
+        MIN_ROUTE_DURATION_MS,
+        MAX_ROUTE_DURATION_MS
       );
       const isRaven = sourceHotspotObject.effectType === "raven";
       const movement = {
@@ -1600,14 +2186,73 @@ export function PanoramaCanvas({
           destinationHotspotObject.hotspot.id,
         ]),
         returnDuration: initialDuration,
+        previewState,
+        sourceState: {
+          parent: effect.parent,
+          position: effect.position.clone(),
+          quaternion: effect.quaternion.clone(),
+          visible: effect.visible,
+        },
+        arrivalActivationChain: new Set(
+          options.arrivalActivationChain ?? [sourceHotspotObject.hotspot.id]
+        ),
       };
 
       return startModelLeg(
         effect,
         destinationHotspotObject,
         initialDuration,
-        movement
+        movement,
+        options.route
       );
+    };
+
+    ravenRoutePreviewActionRef.current = (request) => {
+      if (request.action === "stop") {
+        let stopped = false;
+        for (const [effectObject, movement] of movingModelEffects) {
+          if (movement.previewState?.previewId !== request.previewId) continue;
+          finishModelMovement(effectObject, movement);
+          stopped = true;
+          break;
+        }
+        if (!stopped) {
+          ravenRoutePreviewCompleteActionRef.current(request.previewId);
+        }
+        return stopped;
+      }
+
+      const { pointId, previewId } = request;
+      const sourceHotspotObject = databaseHotspotObjects.get(pointId);
+      const route = databaseRoutesByStartId.get(pointId);
+      const destinationHotspotObject = route
+        ? databaseHotspotObjects.get(route.to_hotspot_id)
+        : null;
+      if (
+        sourceHotspotObject?.effectType !== "raven"
+        || !sourceHotspotObject.effect
+        || !destinationHotspotObject
+      ) {
+        ravenRoutePreviewCompleteActionRef.current(previewId);
+        return false;
+      }
+
+      const started = moveModelToDestination(
+        sourceHotspotObject,
+        destinationHotspotObject,
+        Number(route.duration_ms),
+        {
+          preview: true,
+          followElement: true,
+          previewId,
+          route,
+          arrivalActivationChain: new Set([pointId]),
+        }
+      );
+      if (!started) {
+        ravenRoutePreviewCompleteActionRef.current(previewId);
+      }
+      return started;
     };
 
     const restoreZoom = () => {
@@ -1622,18 +2267,25 @@ export function PanoramaCanvas({
     };
     restoreZoomActionRef.current = restoreZoom;
 
-    const directViewToHotspot = (hotspot) => {
+    const directViewToHotspot = (
+      hotspot,
+      durationOverride,
+      fovOverride
+    ) => {
       const direction = getPanoramaPosition({
         u: Number(hotspot.u),
         v: Number(hotspot.v),
       }).normalize();
-      const targetFov = savedCameraView?.fov ?? camera.fov;
+      const targetFov =
+        fovOverride ?? savedCameraView?.fov ?? camera.fov;
       savedCameraView = null;
       activeZoomHotspotId = null;
       setIsZoomed(false);
       setZoomLevel(2);
       setZoomPanoramaLayer(false);
-      const duration = Number(hotspot.action_data?.durationMs);
+      const duration = Number(
+        durationOverride ?? hotspot.action_data?.durationMs
+      );
 
       animateCameraTo(
         {
@@ -1644,16 +2296,72 @@ export function PanoramaCanvas({
         THREE.MathUtils.clamp(
           Number.isFinite(duration) ? duration : 650,
           160,
-          2500
+          durationOverride === undefined
+            ? MAX_CAMERA_TRANSITION_DURATION_MS
+            : MAX_ROUTE_DURATION_MS
         )
       );
     };
     focusPointActionRef.current = directViewToHotspot;
+    sequenceNavigationActionRef.current = (action) => {
+      const points = databaseHotspotsRef.current;
+      const startPoint = points.find(
+        (hotspot) => hotspot.action_type === "initial_view"
+      );
+      if (!startPoint) return;
+
+      const history = sequenceHistoryRef.current;
+      if (action === "reset") {
+        updateSequenceHistory([startPoint.id]);
+        directViewToHotspot(startPoint, undefined, initialCameraFov);
+        return;
+      }
+
+      if (action === "previous") {
+        if (history.length < 2) return;
+        const nextHistory = history.slice(0, -1);
+        const destinationId = nextHistory[nextHistory.length - 1];
+        const destination = points.find(
+          (hotspot) => hotspot.id === destinationId
+        );
+        if (!destination) {
+          updateSequenceHistory([startPoint.id]);
+          directViewToHotspot(startPoint);
+          return;
+        }
+        const route = databaseRoutesRef.current.find(
+          (item) => item.from_hotspot_id === destinationId
+        );
+        updateSequenceHistory(nextHistory);
+        directViewToHotspot(destination, route?.duration_ms);
+        return;
+      }
+
+      if (action !== "next") return;
+      const currentPointId =
+        history[history.length - 1] ?? startPoint.id;
+      const route = databaseRoutesRef.current.find(
+        (item) => item.from_hotspot_id === currentPointId
+      );
+      if (!route) return;
+
+      const destination = points.find(
+        (hotspot) => hotspot.id === route.to_hotspot_id
+      );
+      if (!destination) return;
+
+      updateSequenceHistory(
+        [...(history.length ? history : [startPoint.id]), destination.id]
+          .slice(-100)
+      );
+      directViewToHotspot(destination, route.duration_ms);
+    };
 
     const focusHotspotAtMagnification = (
       hotspot,
       magnification,
-      durationOverride
+      durationOverride,
+      onComplete = NOOP
     ) => {
       const direction = getPanoramaPosition({
         u: Number(hotspot.u),
@@ -1681,8 +2389,12 @@ export function PanoramaCanvas({
         THREE.MathUtils.clamp(
           Number.isFinite(duration) ? duration : 480,
           160,
-          2500
-        )
+          durationOverride === undefined
+            ? MAX_CAMERA_TRANSITION_DURATION_MS
+            : MAX_ROUTE_DURATION_MS
+        ),
+        false,
+        onComplete
       );
     };
 
@@ -1780,11 +2492,20 @@ export function PanoramaCanvas({
       }
     };
 
-    const activateDatabaseHotspot = (hotspot) => {
+    const activateDatabaseHotspot = (
+      hotspot,
+      arrivalActivationChain = new Set([hotspot.id])
+    ) => {
+      activateHotspotAnimations(hotspot);
+
       if (hasAssignedHotspotAchievement(hotspot)) {
         achievementRequestActionRef.current(hotspot);
         return;
       }
+      const explorationFact = getTreeHotspotExplorationFact(
+        hotspot.action_data
+      );
+      if (explorationFact) setActiveExplorationFact(explorationFact);
 
       const route = databaseRoutesByStartId.get(hotspot.id);
       const sourceHotspotObject = databaseHotspotObjects.get(hotspot.id);
@@ -1800,13 +2521,26 @@ export function PanoramaCanvas({
             sourceHotspotObject,
             destinationHotspotObject,
             Number(route.duration_ms),
-            sourceHotspotObject.effectType === "raven"
+            {
+              route,
+              arrivalActivationChain,
+            }
           );
         } else {
           focusHotspotAtMagnification(
             destinationHotspotObject.hotspot,
             2,
-            Number(route.duration_ms)
+            Number(route.duration_ms),
+            () => {
+              if (route.loop_sequence === true) {
+                activateDatabaseHotspot(destinationHotspotObject.hotspot);
+              } else if (route.activate_destination_on_arrival === true) {
+                activateDestinationHotspot(
+                  destinationHotspotObject,
+                  arrivalActivationChain
+                );
+              }
+            }
           );
         }
         return;
@@ -1862,7 +2596,7 @@ export function PanoramaCanvas({
         ringMaterial
       );
       ring.position.z = 0.08;
-      ring.visible = showEditorMarkersRef.current;
+      ring.visible = areEditorMarkersVisible();
       marker.add(ring);
 
       const center = new THREE.Mesh(
@@ -1870,7 +2604,7 @@ export function PanoramaCanvas({
         trackMaterial(new THREE.MeshBasicMaterial({ color: 0xfde68a }))
       );
       center.position.z = 0.09;
-      center.visible = showEditorMarkersRef.current;
+      center.visible = areEditorMarkersVisible();
       marker.add(center);
 
       const hitTarget = new THREE.Mesh(
@@ -1905,9 +2639,10 @@ export function PanoramaCanvas({
       });
     });
     syncEditorMarkersActionRef.current = () => {
+      const markersVisible = areEditorMarkersVisible();
       hotspotObjects.forEach(({ ring, center }) => {
-        ring.visible = showEditorMarkersRef.current;
-        center.visible = showEditorMarkersRef.current;
+        ring.visible = markersVisible;
+        center.visible = markersVisible;
       });
       scheduleRender();
     };
@@ -2007,7 +2742,11 @@ export function PanoramaCanvas({
         cancelAnimationFrame(cameraFrameId);
         cameraFrameId = null;
       }
-      if (draggedDatabaseHotspot && dragOriginalPosition) {
+      if (dragOriginalGroupPositions) {
+        dragOriginalGroupPositions.forEach((groupPosition) =>
+          setDatabaseHotspotPosition(groupPosition.id, groupPosition)
+        );
+      } else if (draggedDatabaseHotspot && dragOriginalPosition) {
         setDatabaseHotspotPosition(
           draggedDatabaseHotspot.id,
           dragOriginalPosition
@@ -2015,6 +2754,7 @@ export function PanoramaCanvas({
       }
       draggedDatabaseHotspot = null;
       dragOriginalPosition = null;
+      dragOriginalGroupPositions = null;
       dragLatestPosition = null;
       isDragging = false;
       hasDragged = true;
@@ -2064,6 +2804,28 @@ export function PanoramaCanvas({
           v: Number(draggedDatabaseHotspot.v),
         }
         : null;
+      dragOriginalGroupPositions = null;
+      const selectedHotspotIds = selectedDatabaseHotspotIdsRef.current;
+      if (
+        draggedDatabaseHotspot
+        && moveSelectedPointsTogetherRef.current
+        && selectedHotspotIds.includes(draggedDatabaseHotspot.id)
+      ) {
+        const groupPositions = selectedHotspotIds
+          .map((hotspotId) => {
+            const hotspotObject = databaseHotspotObjects.get(hotspotId);
+            if (!hotspotObject) return null;
+            return {
+              id: hotspotId,
+              u: Number(hotspotObject.hotspot.u),
+              v: Number(hotspotObject.hotspot.v),
+            };
+          })
+          .filter(Boolean);
+        if (groupPositions.length > 1) {
+          dragOriginalGroupPositions = groupPositions;
+        }
+      }
       dragLatestPosition = null;
       isDragging = true;
       hasDragged = false;
@@ -2125,7 +2887,14 @@ export function PanoramaCanvas({
         const position = getPanoramaPointAtPointer(event);
         if (position) {
           dragLatestPosition = position;
-          setDatabaseHotspotPosition(draggedDatabaseHotspot.id, position);
+          const groupPositions = getGroupPositionsAtAnchor(position);
+          if (groupPositions) {
+            groupPositions.forEach((groupPosition) =>
+              setDatabaseHotspotPosition(groupPosition.id, groupPosition)
+            );
+          } else {
+            setDatabaseHotspotPosition(draggedDatabaseHotspot.id, position);
+          }
         }
         return;
       }
@@ -2157,26 +2926,57 @@ export function PanoramaCanvas({
           if (finalPosition) {
             const hotspotId = draggedDatabaseHotspot.id;
             const originalPosition = dragOriginalPosition;
-            setDatabaseHotspotPosition(draggedDatabaseHotspot.id, finalPosition);
+            const originalGroupPositions = dragOriginalGroupPositions;
+            const finalGroupPositions =
+              getGroupPositionsAtAnchor(finalPosition);
+            if (finalGroupPositions) {
+              finalGroupPositions.forEach((groupPosition) =>
+                setDatabaseHotspotPosition(groupPosition.id, groupPosition)
+              );
+            } else {
+              setDatabaseHotspotPosition(hotspotId, finalPosition);
+            }
+            const restoreDraggedPositions = () => {
+              if (originalGroupPositions) {
+                originalGroupPositions.forEach((groupPosition) =>
+                  setDatabaseHotspotPosition(
+                    groupPosition.id,
+                    groupPosition
+                  )
+                );
+              } else if (originalPosition) {
+                setDatabaseHotspotPosition(hotspotId, originalPosition);
+              }
+            };
             Promise.resolve(
-              movePointActionRef.current(hotspotId, finalPosition)
+              movePointActionRef.current(
+                hotspotId,
+                finalPosition,
+                finalGroupPositions
+              )
             ).then((saved) => {
-              if (saved === false && originalPosition) {
-                setDatabaseHotspotPosition(hotspotId, originalPosition);
-              }
+              if (saved === false) restoreDraggedPositions();
             }).catch(() => {
-              if (originalPosition) {
-                setDatabaseHotspotPosition(hotspotId, originalPosition);
-              }
+              restoreDraggedPositions();
             });
           }
         } else if (dragOriginalPosition) {
-          setDatabaseHotspotPosition(
-            draggedDatabaseHotspot.id,
-            dragOriginalPosition
-          );
-          if (allowTap && !pointEditorRef.current) {
-            activateDatabaseHotspot(draggedDatabaseHotspot);
+          if (dragOriginalGroupPositions) {
+            dragOriginalGroupPositions.forEach((groupPosition) =>
+              setDatabaseHotspotPosition(groupPosition.id, groupPosition)
+            );
+          } else {
+            setDatabaseHotspotPosition(
+              draggedDatabaseHotspot.id,
+              dragOriginalPosition
+            );
+          }
+          if (allowTap && !hasDragged) {
+            if (selectPointOnSceneTapRef.current) {
+              selectDatabaseHotspotActionRef.current(draggedDatabaseHotspot);
+            } else if (!pointEditorRef.current) {
+              activateDatabaseHotspot(draggedDatabaseHotspot);
+            }
           }
         }
       } else if (allowTap && isDragging && !hasDragged) {
@@ -2197,6 +2997,7 @@ export function PanoramaCanvas({
       isDragging = false;
       draggedDatabaseHotspot = null;
       dragOriginalPosition = null;
+      dragOriginalGroupPositions = null;
       dragLatestPosition = null;
       renderer.domElement.style.cursor = pointEditorRef.current
         ? "crosshair"
@@ -2537,8 +3338,11 @@ export function PanoramaCanvas({
       colorLoadController.abort();
       hotspotActionRef.current = () => {};
       focusPointActionRef.current = NOOP;
+      sequenceNavigationActionRef.current = NOOP;
       achievementRequestActionRef.current = NOOP;
       movePointActionRef.current = NOOP;
+      selectDatabaseHotspotActionRef.current = NOOP;
+      selectPointOnSceneTapRef.current = false;
       startPanoramaPlaybackActionRef.current = NOOP;
       loadColorPanoramaActionRef.current = NOOP;
       restoreZoomActionRef.current = NOOP;
@@ -2569,6 +3373,7 @@ export function PanoramaCanvas({
         effectObject.userData.setTraveling?.(false);
       });
       movingModelEffects.clear();
+      databaseHotspotObjects.forEach(clearHotspotAnimationTimer);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
 
@@ -2625,6 +3430,21 @@ export function PanoramaCanvas({
   }, [databaseHotspots, focusPointRequest, loadState]);
 
   useEffect(() => {
+    if (
+      !ravenRoutePreviewRequest
+      || loadState !== "ready"
+      || ravenRoutePreviewRequest.requestId
+        === lastRavenRoutePreviewRequestRef.current
+    ) {
+      return;
+    }
+
+    lastRavenRoutePreviewRequestRef.current =
+      ravenRoutePreviewRequest.requestId;
+    ravenRoutePreviewActionRef.current(ravenRoutePreviewRequest);
+  }, [loadState, ravenRoutePreviewRequest]);
+
+  useEffect(() => {
     if (rendererElementRef.current) {
       rendererElementRef.current.style.cursor = pointEditor
         ? "crosshair"
@@ -2632,7 +3452,14 @@ export function PanoramaCanvas({
     }
     syncDatabaseHotspotsActionRef.current(databaseHotspotsRef.current);
     syncEditorMarkersActionRef.current();
-  }, [pointEditor, showEditorMarkers]);
+  }, [
+    hideEditorMarkers,
+    pointEditor,
+    selectedDatabaseHotspotId,
+    showEditorMarkers,
+    showHotspotSignals,
+    showTouchTargetSilhouettes,
+  ]);
 
   const closeHotspot = () => hotspotActionRef.current(activeHotspotId);
 
@@ -2684,7 +3511,16 @@ export function PanoramaCanvas({
         )}
 
         {loadState === "ready" && (
-          <div className="absolute bottom-20 right-3 z-[60] flex flex-col gap-2">
+          <div
+            className="absolute right-2 bottom-2 z-[60] flex flex-col items-end gap-1 sm:bottom-auto sm:right-3 sm:top-16 sm:block"
+          >
+            <div
+              id="panorama-scene-controls"
+              className={`${
+                areSceneControlsExpanded ? "grid" : "hidden"
+              } grid-cols-[max-content_max-content] items-start gap-1 overflow-y-auto sm:flex sm:flex-col sm:gap-2`}
+              style={{ maxHeight: "calc(100% - 5rem)" }}
+            >
             <button
               type="button"
               onClick={() => {
@@ -2721,6 +3557,38 @@ export function PanoramaCanvas({
                   : <path d="M10.8 7.5v6.6M7.5 10.8h6.6" />}
               </svg>
             </button>
+            {(hotspots.length > 0 || databaseHotspots.length > 0) && (
+              <button
+                type="button"
+                onClick={onToggleHotspotSignals}
+                aria-pressed={showHotspotSignals}
+                aria-label="Visibilidad de las señales de los puntos"
+                title={
+                  showHotspotSignals
+                    ? "Ocultar señales de los puntos"
+                    : "Mostrar señales de los puntos"
+                }
+                className={`flex h-10 w-10 min-w-10 items-center justify-center gap-1.5 rounded-full border border-white/25 px-0 text-xs font-semibold shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:min-h-11 sm:w-auto sm:min-w-0 sm:px-3 ${
+                  showHotspotSignals
+                    ? "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
+                    : "bg-amber-200/30 text-amber-50 hover:bg-amber-200/45"
+                }`}
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-5 w-5 sm:h-6 sm:w-6"
+                >
+                  <path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z" />
+                  <circle cx="12" cy="12" r="2.7" />
+                  {!showHotspotSignals && <path d="m4 4 16 16" />}
+                </svg>
+                <span className="hidden sm:inline">Señales</span>
+              </button>
+            )}
             {(hasColorPanorama || isColorVideoPanorama) && (
               <button
                 type="button"
@@ -2768,6 +3636,76 @@ export function PanoramaCanvas({
                 )}
               </button>
             )}
+            {SHOW_SEQUENCE_NAVIGATION
+              && hasSequenceStart
+              && databaseRoutes.length > 0 && (
+              <div
+                role="group"
+                aria-label={
+                  language === "es"
+                    ? "Navegar la secuencia de puntos"
+                    : "Navigate the point sequence"
+                }
+                className="col-span-2 order-5 flex items-center justify-center gap-0.5 rounded-full border border-white/20 bg-slate-950/80 p-0.5 text-white shadow-lg backdrop-blur sm:order-none sm:col-span-1 sm:gap-1 sm:p-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => sequenceNavigationActionRef.current("reset")}
+                  disabled={loadState !== "ready"}
+                  aria-label={
+                    language === "es"
+                      ? "Reiniciar secuencia desde la vista inicial"
+                      : "Restart sequence from the initial view"
+                  }
+                  title={language === "es" ? "Reiniciar secuencia" : "Restart sequence"}
+                  className="grid h-7 w-7 place-items-center rounded-full text-sm transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:h-8 sm:w-8"
+                >
+                  ↺
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    sequenceNavigationActionRef.current("previous")
+                  }
+                  disabled={loadState !== "ready" || sequenceHistory.length < 2}
+                  aria-label={
+                    language === "es"
+                      ? "Ir al punto anterior de la secuencia"
+                      : "Go to the previous point in the sequence"
+                  }
+                  title={language === "es" ? "Punto anterior" : "Previous point"}
+                  className="grid h-7 w-7 place-items-center rounded-full text-sm transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:h-8 sm:w-8"
+                >
+                  ←
+                </button>
+                <span
+                  aria-live="polite"
+                  className="min-w-6 px-1 text-center text-[9px] font-semibold tabular-nums text-white/75 sm:min-w-12"
+                >
+                  <span className="sm:hidden">
+                    {Math.max(1, sequenceHistory.length)}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {language === "es" ? "Paso" : "Step"}{" "}
+                    {Math.max(1, sequenceHistory.length)}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => sequenceNavigationActionRef.current("next")}
+                  disabled={loadState !== "ready" || !canAdvanceSequence}
+                  aria-label={
+                    language === "es"
+                      ? "Ir al siguiente punto de la secuencia"
+                      : "Go to the next point in the sequence"
+                  }
+                  title={language === "es" ? "Siguiente punto" : "Next point"}
+                  className="grid h-7 w-7 place-items-center rounded-full text-sm transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:h-8 sm:w-8"
+                >
+                  →
+                </button>
+              </div>
+            )}
             {alternatePanorama && (
               <button
                 type="button"
@@ -2785,13 +3723,92 @@ export function PanoramaCanvas({
                     ? "Cambiar a imagen"
                     : "Cambiar a video"
                 }
-                className="min-h-10 rounded-full border border-white/25 bg-slate-950/75 px-3 text-xs font-semibold text-white shadow-lg backdrop-blur transition hover:bg-slate-900/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:min-h-11"
+                className="order-4 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-slate-950/75 p-2 text-xs font-semibold text-white shadow-lg backdrop-blur transition hover:bg-slate-900/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:order-none sm:h-auto sm:min-h-11 sm:w-auto sm:rounded-full sm:px-3 sm:py-2"
               >
-                {isAlternatePanoramaActive
-                  ? language === "es" ? "Imagen B/N" : "B&W image"
-                  : language === "es" ? "Video B/N" : "B&W video"}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                  className="h-5 w-5 sm:hidden"
+                >
+                  {isAlternatePanoramaActive ? (
+                    <>
+                      <rect x="3" y="4" width="18" height="16" rx="2" />
+                      <circle cx="8.5" cy="9" r="1.5" />
+                      <path d="m4 17 5-5 3 3 2-2 6 5" />
+                    </>
+                  ) : (
+                    <>
+                      <rect x="3" y="5" width="18" height="14" rx="2" />
+                      <path d="m10 9 5 3-5 3z" fill="currentColor" />
+                    </>
+                  )}
+                </svg>
+                <span className="hidden sm:inline">
+                  {isAlternatePanoramaActive
+                    ? language === "es" ? "Imagen B/N" : "B&W image"
+                    : language === "es" ? "Video B/N" : "B&W video"}
+                </span>
               </button>
             )}
+          </div>
+            <button
+              type="button"
+              onClick={() =>
+                setAreSceneControlsExpanded((expanded) => !expanded)
+              }
+              aria-expanded={areSceneControlsExpanded}
+              aria-controls="panorama-scene-controls"
+              aria-label={
+                areSceneControlsExpanded
+                  ? language === "es"
+                    ? "Ocultar controles de escena"
+                    : "Hide scene controls"
+                  : language === "es"
+                    ? "Mostrar controles de escena"
+                    : "Show scene controls"
+              }
+              title={
+                areSceneControlsExpanded
+                  ? language === "es"
+                    ? "Ocultar controles"
+                    : "Hide controls"
+                  : language === "es"
+                    ? "Mostrar controles"
+                    : "Show controls"
+              }
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-slate-950/75 text-white/85 shadow-lg backdrop-blur transition hover:bg-slate-900/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:hidden"
+            >
+              {areSceneControlsExpanded ? (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-5 w-5"
+                >
+                  <path d="m6 6 12 12M18 6 6 18" />
+                </svg>
+              ) : (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  className="h-5 w-5"
+                >
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                  <circle cx="8" cy="6" r="1.5" fill="currentColor" />
+                  <circle cx="15" cy="12" r="1.5" fill="currentColor" />
+                  <circle cx="10" cy="18" r="1.5" fill="currentColor" />
+                </svg>
+              )}
+            </button>
           </div>
         )}
 
@@ -2880,7 +3897,10 @@ export function PanoramaCanvas({
         <button
           type="button"
           onClick={() => startPanoramaPlaybackActionRef.current()}
-          className="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/20 bg-slate-950/85 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
+          className="absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/20 bg-slate-950/85 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200"
+          style={{
+            bottom: "calc(var(--global-bottom-nav-clearance, 5rem) + min(2rem, 5svh))",
+          }}
         >
           {language === "es" ? "Reproducir video 360" : "Play 360 video"}
         </button>
@@ -2911,7 +3931,12 @@ export function PanoramaCanvas({
           </nav>
 
           {!activeHotspot && (
-            <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-center text-xs text-white/90 backdrop-blur">
+            <p
+              className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-center text-xs text-white/90 backdrop-blur"
+              style={{
+                bottom: "calc(var(--global-bottom-nav-clearance, 5rem) + min(2rem, 5svh))",
+              }}
+            >
               {language === "es"
                 ? "Tocá un punto · pellizcá o usá la rueda para zoom"
                 : "Tap a point · pinch or scroll to zoom"}
@@ -2922,7 +3947,10 @@ export function PanoramaCanvas({
 
       {activeHotspot && loadState === "ready" && (
         <aside
-          className="absolute bottom-3 left-3 right-3 z-10 rounded-2xl border border-white/15 bg-slate-950/85 p-4 text-white shadow-2xl backdrop-blur-md sm:bottom-5 sm:left-5 sm:max-w-md"
+          className="absolute left-3 right-3 z-10 rounded-2xl border border-white/15 bg-slate-950/85 p-4 text-white shadow-2xl backdrop-blur-md sm:left-5 sm:max-w-md"
+          style={{
+            bottom: "calc(var(--global-bottom-nav-clearance, 5rem) + min(2rem, 5svh))",
+          }}
           aria-live="polite"
         >
           <div className="flex items-start justify-between gap-3">
@@ -2985,6 +4013,11 @@ export function PanoramaCanvas({
 
       <TreeAchievementPrompt
         achievement={achievementPrompt?.achievement}
+        achievementFact={achievementPrompt?.hotspot?.action_data?.achievementFact}
+        explorationFact={getTreeHotspotExplorationFact(
+          achievementPrompt?.hotspot?.action_data
+        )}
+        language={language}
         status={achievementPrompt?.status}
         error={achievementPrompt?.error}
         portalTarget={isFullscreen ? viewportRef.current : document.body}
@@ -2992,6 +4025,13 @@ export function PanoramaCanvas({
         onAccept={onAcceptAchievement}
         onReject={onCloseAchievement}
         onClose={onCloseAchievement}
+      />
+      <TreeExplorationInfo
+        fact={activeExplorationFact}
+        language={language}
+        portalTarget={isFullscreen ? viewportRef.current : document.body}
+        isFullscreen={isFullscreen}
+        onClose={() => setActiveExplorationFact(null)}
       />
       </section>
       {isZoomed && loadState === "ready" && (

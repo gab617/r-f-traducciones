@@ -4,6 +4,9 @@ import { createPortal } from "react-dom";
 
 export function TreeAchievementPrompt({
   achievement,
+  achievementFact = null,
+  explorationFact = null,
+  language = "es",
   status = "confirm",
   error = "",
   portalTarget,
@@ -32,6 +35,13 @@ export function TreeAchievementPrompt({
 
   const title = achievement?.title || "Logro no asignado";
   const icon = achievement?.icon || "🏅";
+  const achievementDescription =
+    achievementFact?.[language]
+    || achievementFact?.es
+    || achievementFact?.en
+    || achievement?.description;
+  const explorationDescription =
+    explorationFact?.[language] || explorationFact?.es || explorationFact?.en;
   const isComplete =
     status === "awarded" || status === "already" || status === "unavailable";
 
@@ -65,17 +75,33 @@ export function TreeAchievementPrompt({
           </h2>
         </div>
 
-        <p className="mt-4 text-sm text-white/70">
-          {status === "saving"
-            ? "Guardando el logro en tu perfil…"
-            : status === "awarded"
-              ? "¡Listo! El logro ya está en tu perfil."
-            : status === "already"
-              ? "Este logro ya forma parte de tu perfil."
-              : status === "unavailable"
-                ? "Este punto todavía no tiene un logro asignado."
-                : "¿Querés aceptar este logro y sumarlo a tu perfil?"}
-        </p>
+        {status !== "already" && (
+          <p className="mt-4 text-sm text-white/70">
+            {status === "saving"
+              ? "Guardando el logro en tu perfil…"
+              : status === "awarded"
+                ? "¡Lo descubriste! El logro ya está en tu perfil."
+                : status === "unavailable"
+                  ? "Este punto todavía no tiene un logro asignado."
+                  : "¿Querés aceptar este logro y sumarlo a tu perfil?"}
+          </p>
+        )}
+        {achievementDescription && (
+          <p className="mt-3 text-sm leading-relaxed text-white/85">
+            {achievementDescription}
+          </p>
+        )}
+        {explorationDescription && (
+          <div className="mt-4 rounded-xl border border-sky-200/15 bg-sky-200/[0.06] p-3">
+            <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-sky-200/75">
+              {explorationFact.title
+                || (language === "es" ? "Dato de exploración" : "Exploration fact")}
+            </p>
+            <p className="mt-1.5 text-sm leading-relaxed text-white/80">
+              {explorationDescription}
+            </p>
+          </div>
+        )}
         {error && (
           <p role="alert" className="mt-3 text-xs text-red-200">
             {error}

@@ -1,9 +1,12 @@
 import { isSupabaseConfigured, supabase } from "../../../services/supabaseClient";
+import { TREE_ROUTE_DURATION_CONFIG } from "../data/treeHotspotTasks";
 
 const TREE_HOTSPOT_COLUMNS =
   "id, tree_id, image_number, u, v, label, action_type, action_data, display_order, created_at";
 const TREE_HOTSPOT_ROUTE_COLUMNS =
-  "id, tree_id, image_number, from_hotspot_id, to_hotspot_id, duration_ms, curvature, created_at";
+  "id, tree_id, image_number, from_hotspot_id, to_hotspot_id, duration_ms, curvature, activate_destination_on_arrival, loop_sequence, created_at";
+const TREE_HOTSPOT_ACTION_PROFILE_COLUMNS =
+  "id, action_type, name, action_data, created_at";
 
 function assertSupabaseConfigured() {
   if (!isSupabaseConfigured) {
@@ -38,6 +41,43 @@ export async function fetchTreeHotspotRoutes(treeId, imageNumber) {
 
   if (error) throw error;
   return data ?? [];
+}
+
+export async function fetchTreeHotspotActionProfiles() {
+  assertSupabaseConfigured();
+
+  const { data, error } = await supabase
+    .from("tree_hotspot_action_profiles")
+    .select(TREE_HOTSPOT_ACTION_PROFILE_COLUMNS)
+    .order("action_type", { ascending: true })
+    .order("name", { ascending: true });
+
+  if (error) throw error;
+  return data ?? [];
+}
+
+export async function saveTreeHotspotActionProfile({
+  actionType,
+  name,
+  actionData,
+}) {
+  assertSupabaseConfigured();
+
+  const { data, error } = await supabase
+    .from("tree_hotspot_action_profiles")
+    .upsert(
+      {
+        action_type: actionType,
+        name: name.trim(),
+        action_data: actionData,
+      },
+      { onConflict: "action_type,name" }
+    )
+    .select(TREE_HOTSPOT_ACTION_PROFILE_COLUMNS)
+    .single();
+
+  if (error) throw error;
+  return data;
 }
 
 export async function canEditTreeHotspots() {
@@ -181,8 +221,10 @@ export async function saveTreeHotspotRoute({
   imageNumber,
   fromHotspotId,
   toHotspotId,
-  durationMs = 850,
+  durationMs = TREE_ROUTE_DURATION_CONFIG.defaultMs,
   curvature = 1,
+  activateDestinationOnArrival = false,
+  loopSequence = false,
 }) {
   assertSupabaseConfigured();
 
@@ -196,6 +238,8 @@ export async function saveTreeHotspotRoute({
         to_hotspot_id: toHotspotId,
         duration_ms: durationMs,
         curvature,
+        activate_destination_on_arrival: activateDestinationOnArrival,
+        loop_sequence: loopSequence,
       },
       { onConflict: "from_hotspot_id" }
     )

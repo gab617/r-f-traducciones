@@ -85,7 +85,7 @@ function App() {
   const { data } = useContext(AppContext);
 
   return (
-    <div className="sm:w-90 m-auto pb-20">
+    <div className="sm:w-90 m-auto pb-[var(--global-bottom-nav-clearance)]">
       <Router>
         <TopBarContent />
         <Routes>
