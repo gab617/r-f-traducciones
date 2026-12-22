@@ -30,8 +30,6 @@ const ZOOM_LEVELS = [1.5, 2, 3, 4, 5, 6, 8, 10];
 const POINT_EDITOR_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
 const MIN_ZOOM_FOV = 5;
 const DEFAULT_TAP_TARGET_SCALE = 1;
-// Keep the navigation badge hidden until scene sequences are assigned.
-const SHOW_SEQUENCE_NAVIGATION = false;
 const MIN_TAP_TARGET_SCALE = 0.25;
 const MAX_TAP_TARGET_SCALE = 2.5;
 const HOTSPOT_MODEL_EFFECTS = {
@@ -360,6 +358,9 @@ export function PanoramaCanvas({
   const [isColorPanoramaLoading, setIsColorPanoramaLoading] = useState(false);
   const [isAlternatePanoramaActive, setIsAlternatePanoramaActive] =
     useState(false);
+  const [isColorVideoActive, setIsColorVideoActive] = useState(false);
+  const [isColorVideoActivationPending, setIsColorVideoActivationPending] =
+    useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState("");
   const [activeHotspotId, setActiveHotspotId] = useState(null);
@@ -370,26 +371,13 @@ export function PanoramaCanvas({
   const [zoomLevel, setZoomLevel] = useState(2);
   const [hasColorPanorama, setHasColorPanorama] = useState(false);
   const [isColorRevealed, setIsColorRevealed] = useState(false);
-  const [sequenceHistory, setSequenceHistory] = useState([]);
   const sequenceStartPoint = databaseHotspots.find(
     (hotspot) => hotspot.action_type === "initial_view"
   );
   const sequenceStartPointId = sequenceStartPoint?.id ?? null;
   const hasSequenceStart = Boolean(sequenceStartPoint);
-  const currentSequencePointId =
-    sequenceHistory[sequenceHistory.length - 1] ?? sequenceStartPoint?.id;
-  const nextSequenceRoute = databaseRoutes.find(
-    (route) => route.from_hotspot_id === currentSequencePointId
-  );
-  const canAdvanceSequence = Boolean(
-    nextSequenceRoute
-    && databaseHotspots.some(
-      (hotspot) => hotspot.id === nextSequenceRoute.to_hotspot_id
-    )
-  );
   const updateSequenceHistory = (nextHistory) => {
     sequenceHistoryRef.current = nextHistory;
-    setSequenceHistory(nextHistory);
   };
   const activePanorama =
     isAlternatePanoramaActive && alternatePanorama
@@ -402,12 +390,12 @@ export function PanoramaCanvas({
     POINT_EDITOR_ZOOM_LEVELS.indexOf(pointEditorZoomLevel)
   );
   const isVideoPanorama = /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(activePanorama);
-  const useColorImageForImageBase =
-    Boolean(alternatePanorama)
-    && !isAlternatePanoramaActive
-    && Boolean(fallbackColorPanorama);
   const activeColorPanorama =
-    useColorImageForImageBase ? fallbackColorPanorama : colorPanorama;
+    isColorVideoActive && /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(colorPanorama ?? "")
+      ? colorPanorama
+      : fallbackColorPanorama ?? colorPanorama;
+  const hasColorVideoPanorama =
+    /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(colorPanorama ?? "");
   const isColorVideoPanorama =
     /\.(mp4|webm|ogv)(?:[?#].*)?$/i.test(activeColorPanorama ?? "");
 
@@ -416,7 +404,6 @@ export function PanoramaCanvas({
     if (!sequenceStartPointId) {
       if (currentHistory.length) {
         sequenceHistoryRef.current = [];
-        setSequenceHistory([]);
       }
       return;
     }
@@ -427,7 +414,6 @@ export function PanoramaCanvas({
     ) {
       const nextHistory = [sequenceStartPointId];
       sequenceHistoryRef.current = nextHistory;
-      setSequenceHistory(nextHistory);
     }
   }, [sequenceStartPointId]);
 
@@ -3405,6 +3391,19 @@ export function PanoramaCanvas({
   ]);
 
   useEffect(() => {
+    if (
+      !isColorVideoActivationPending
+      || !isColorVideoActive
+      || loadState !== "ready"
+    ) {
+      return;
+    }
+
+    setIsColorVideoActivationPending(false);
+    revealColorActionRef.current();
+  }, [isColorVideoActive, isColorVideoActivationPending, loadState]);
+
+  useEffect(() => {
     syncDatabaseHotspotsActionRef.current(databaseHotspots);
   }, [databaseHotspots]);
 
@@ -3636,75 +3635,81 @@ export function PanoramaCanvas({
                 )}
               </button>
             )}
-            {SHOW_SEQUENCE_NAVIGATION
-              && hasSequenceStart
-              && databaseRoutes.length > 0 && (
-              <div
-                role="group"
+            {hasColorVideoPanorama && fallbackColorPanorama && (
+              <button
+                type="button"
+                onClick={() => {
+                  const activateVideo = !isColorVideoActive;
+                  setIsColorVideoActive(activateVideo);
+                  setIsColorRevealed(false);
+                  setHasColorPanorama(false);
+                  setIsColorPanoramaLoading(false);
+                  setIsColorVideoActivationPending(activateVideo);
+                }}
+                aria-pressed={isColorVideoActive}
+                aria-label={
+                  isColorVideoActive
+                    ? "Volver a la imagen de color"
+                    : "Activar video a color"
+                }
+                title={
+                  isColorVideoActive
+                    ? "Volver a la imagen de color"
+                    : "Activar video a color"
+                }
+                className={`order-5 flex h-10 w-10 items-center justify-center rounded-full border border-white/25 shadow-lg backdrop-blur transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 sm:order-none sm:h-11 sm:w-11 ${
+                  isColorVideoActive
+                    ? "bg-emerald-200/35 text-emerald-50 hover:bg-emerald-200/50"
+                    : "bg-slate-950/75 text-white/85 hover:bg-slate-900/90 hover:text-white"
+                }`}
+              >
+                {isColorVideoActive ? (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-5 w-5 sm:h-6 sm:w-6"
+                  >
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="8.5" cy="9" r="1.5" />
+                    <path d="m4 17 5-5 3 3 2-2 6 5" />
+                  </svg>
+                ) : (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    className="h-5 w-5 sm:h-6 sm:w-6"
+                  >
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <path d="m10 9 5 3-5 3z" fill="currentColor" />
+                  </svg>
+                )}
+              </button>
+            )}
+            {hasSequenceStart && (
+              <button
+                type="button"
+                onClick={() => sequenceNavigationActionRef.current("reset")}
+                disabled={loadState !== "ready"}
                 aria-label={
                   language === "es"
-                    ? "Navegar la secuencia de puntos"
-                    : "Navigate the point sequence"
+                    ? "Volver a la vista inicial"
+                    : "Return to the initial view"
                 }
-                className="col-span-2 order-5 flex items-center justify-center gap-0.5 rounded-full border border-white/20 bg-slate-950/80 p-0.5 text-white shadow-lg backdrop-blur sm:order-none sm:col-span-1 sm:gap-1 sm:p-1"
+                title={
+                  language === "es"
+                    ? "Volver a la vista inicial"
+                    : "Return to the initial view"
+                }
+                className="order-6 grid h-8 w-8 place-items-center rounded-full border border-white/20 bg-slate-950/80 text-sm text-white shadow-lg backdrop-blur transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:order-none"
               >
-                <button
-                  type="button"
-                  onClick={() => sequenceNavigationActionRef.current("reset")}
-                  disabled={loadState !== "ready"}
-                  aria-label={
-                    language === "es"
-                      ? "Reiniciar secuencia desde la vista inicial"
-                      : "Restart sequence from the initial view"
-                  }
-                  title={language === "es" ? "Reiniciar secuencia" : "Restart sequence"}
-                  className="grid h-7 w-7 place-items-center rounded-full text-sm transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:h-8 sm:w-8"
-                >
-                  ↺
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    sequenceNavigationActionRef.current("previous")
-                  }
-                  disabled={loadState !== "ready" || sequenceHistory.length < 2}
-                  aria-label={
-                    language === "es"
-                      ? "Ir al punto anterior de la secuencia"
-                      : "Go to the previous point in the sequence"
-                  }
-                  title={language === "es" ? "Punto anterior" : "Previous point"}
-                  className="grid h-7 w-7 place-items-center rounded-full text-sm transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:h-8 sm:w-8"
-                >
-                  ←
-                </button>
-                <span
-                  aria-live="polite"
-                  className="min-w-6 px-1 text-center text-[9px] font-semibold tabular-nums text-white/75 sm:min-w-12"
-                >
-                  <span className="sm:hidden">
-                    {Math.max(1, sequenceHistory.length)}
-                  </span>
-                  <span className="hidden sm:inline">
-                    {language === "es" ? "Paso" : "Step"}{" "}
-                    {Math.max(1, sequenceHistory.length)}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => sequenceNavigationActionRef.current("next")}
-                  disabled={loadState !== "ready" || !canAdvanceSequence}
-                  aria-label={
-                    language === "es"
-                      ? "Ir al siguiente punto de la secuencia"
-                      : "Go to the next point in the sequence"
-                  }
-                  title={language === "es" ? "Siguiente punto" : "Next point"}
-                  className="grid h-7 w-7 place-items-center rounded-full text-sm transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-200 disabled:opacity-40 sm:h-8 sm:w-8"
-                >
-                  →
-                </button>
-              </div>
+                ↺
+              </button>
             )}
             {alternatePanorama && (
               <button

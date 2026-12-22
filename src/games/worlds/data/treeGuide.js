@@ -6,12 +6,15 @@
 // y también los árboles marcados en la navegación.
 const COLOR_VIDEO_NUMBERS = new Set([1, 2, 4, 9, 15]);
 const JPEG_PANORAMA_NUMBERS = new Set([7, 21, 22, 23, 24]);
+const PNG_COLOR_IMAGE_NUMBERS = new Set([9]);
 const hasColorVideo = (imageNumber) =>
   COLOR_VIDEO_NUMBERS.has(imageNumber);
 const colorVideoPath = (imageNumber) =>
   `/360/trees/${imageNumber}/${imageNumber}videocolor.mp4`;
 const colorImagePath = (imageNumber) =>
-  `/360/trees/${imageNumber}color.jpeg`;
+  `/360/trees/${imageNumber}color.${
+    PNG_COLOR_IMAGE_NUMBERS.has(imageNumber) ? "png" : "jpeg"
+  }`;
 
 const tree = (
   imageNumber,
